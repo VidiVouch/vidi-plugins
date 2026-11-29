@@ -173,7 +173,7 @@ Workflow({
     fix: <true unless --nofix>,
     maxRounds: <--max-rounds or 3>,
     boss: <--boss split on ',' or []>,
-    tools: { codex, codexAdversarial, cubic, coderabbit, grok, codexCompanion },  // from the injected facts
+    tools: { codex, codexAdversarial, cubic, coderabbit: false, grok, codexCompanion },  // from the injected facts; CodeRabbit is opt-in (deep-review --with-coderabbit)
   },
 })
 ```

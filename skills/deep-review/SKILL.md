@@ -1,7 +1,7 @@
 ---
 name: deep-review
 description: Orchestrated multi-tool code review — a deterministic workflow (review → boss-arbitrated judgment → fix → reconverge)
-argument-hint: "[ --base <branch> ] [ --uncommitted ] [ --commit <sha> ] [ --range <a>..<b> ] [ --nofix ] [ --max-rounds <n> ] [ --boss <model[,model2]> ] [ --in-place ] [ --nofix-preflight ] [ --skip-preflight ] [ --focus <text> ] [ --force ]"
+argument-hint: "[ --base <branch> ] [ --uncommitted ] [ --commit <sha> ] [ --range <a>..<b> ] [ --nofix ] [ --max-rounds <n> ] [ --boss <model[,model2]> ] [ --in-place ] [ --nofix-preflight ] [ --skip-preflight ] [ --focus <text> ] [ --force ] [ --with-coderabbit ]"
 allowed-tools: Bash(uv run *), Bash(uv lock *), Bash(cargo *), Bash(git diff *), Bash(git log *), Bash(git ls-files *), Bash(git checkout *), Bash(git symbolic-ref *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git hash-object *), Bash(git worktree *), Bash(git fetch *), Bash(git apply *), Bash(git add *), Bash(git write-tree *), Bash(git reset *), Bash(shasum *), Bash(mkdir *), Bash(echo *), Bash(ls *), Bash(cat *), Bash(cp *), Bash(find *), Bash(grep *), Bash(sed *), Bash(paste *), Bash(readlink *), Bash(dirname *), Bash(printf *), Bash(sort *), Bash(tail *), Bash(cut *), Bash(tr *), Bash(command *), Bash(test *), Bash(codex *), Bash(cubic *), Bash(coderabbit *), Bash(grok *), Bash(node *), Workflow, Agent, Read, Glob, Grep, TaskCreate, TaskUpdate, TaskList
 ---
 
@@ -90,6 +90,8 @@ Parse the user's args (`$ARGUMENTS`) for:
 - `--skip-preflight` — skip Phase 0 CI checks (use when you know they pass)
 - `--focus <text>` — pass focus text to the reviewers
 - `--force` — run even if diff is unchanged since last review
+- `--with-coderabbit` adds the CodeRabbit reviewer. It is off by default: its
+  subscription is not assumed, so an installed CLI alone does not enable it.
 - `--in-place` — skip the frozen worktree; review (and, with `--fix`, edit) the
   live checkout directly. Default is to freeze into a worktree so the user can
   keep working in parallel.
@@ -364,7 +366,7 @@ Workflow({
       codex:            <injected codex CLI == yes>,
       codexAdversarial: <codex yes AND companion vet started with "ok ">,
       cubic:            <injected cubic CLI == yes>,
-      coderabbit:       <injected coderabbit CLI == yes>,
+      coderabbit:       <--with-coderabbit given AND injected coderabbit CLI == yes>,
       grok:             <injected grok CLI == yes>,
       codexCompanion:   "<companion vet path: the token AFTER "ok " — NOT the literal "ok "/"absent"/"unloadable …"; "" if not ok>",
     },
