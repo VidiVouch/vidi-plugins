@@ -160,7 +160,8 @@ def grade_session_model(model, env):
     """Whether a session on this model can be in auto mode, by the documented family list alone.
 
     An alias follows the profile's ANTHROPIC_DEFAULT_<FAMILY>_MODEL when set; otherwise Claude Code resolves it,
-    and only `fable` has a documented native target (Fable 5.1). Nothing is inferred about undocumented IDs."""
+    and only `fable` has a documented native target (Fable 5.2, or Fable 5 in Claude apps gateway sessions; both
+    are Fable models). Nothing is inferred about undocumented IDs."""
     item = {"requestedModel": model, "resolvedModel": model, "supported": None, "reason": None}
     base = bare(model)
     if base in ALIASES:
@@ -169,7 +170,8 @@ def grade_session_model(model, env):
             item["resolvedModel"], base = pinned.strip(), bare(pinned)
         elif base == "fable":
             item.update(
-                supported=True, reason="fable resolves to Fable 5.1 unless ANTHROPIC_DEFAULT_FABLE_MODEL is set"
+                supported=True,
+                reason="fable resolves to Fable 5.2 (Fable 5 on the apps gateway) unless ANTHROPIC_DEFAULT_FABLE_MODEL is set",
             )
             return item
         else:

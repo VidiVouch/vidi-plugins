@@ -123,6 +123,7 @@ def test_matching_request_is_served_only_with_proxy_evidence(tmp_path):
     "model, supported",
     [
         ("claude-fable-5-1[1m]", True),
+        ("claude-fable-5-2[1m]", True),
         ("claude-opus-5-5[1m]", True),
         ("claude-sonnet-5", True),
         ("claude-sonnet-4-6", True),
