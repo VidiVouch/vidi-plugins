@@ -83,11 +83,11 @@ def test_pinned_unit_is_verified_from_transcript_fields_alone(tmp_path):
 
 def test_extended_context_marker_is_stripped_before_comparing(tmp_path):
     wf = build(
-        tmp_path, {"judge-fable#1": {"agent": "a1", "turns": turn("claude-fable-5-1[1m]", "claude-fable-5-1", "msg_1")}}
+        tmp_path, {"judge-fable#1": {"agent": "a1", "turns": turn("claude-fable-5-2[1m]", "claude-fable-5-2", "msg_1")}}
     )
     (unit,) = evidence.evaluate(result(dispatch("judge-fable#1", FABLE)), wf)["units"]
-    assert unit["requestedModel"] == "claude-fable-5-1[1m]"
-    assert unit["state"] == "verified" and unit["resolvedModel"] == "claude-fable-5-1"
+    assert unit["requestedModel"] == "claude-fable-5-2[1m]"
+    assert unit["state"] == "verified" and unit["resolvedModel"] == "claude-fable-5-2"
 
 
 def test_answered_by_another_model_is_a_fallback_that_invalidates_the_trial(tmp_path):
@@ -95,7 +95,7 @@ def test_answered_by_another_model_is_a_fallback_that_invalidates_the_trial(tmp_
         tmp_path,
         {
             "judge-grok#1": {"agent": "a1", "turns": turn("grok-4.7", "grok-4.7-build-fast", "msg_1")},
-            "judge-fable#1": {"agent": "a2", "turns": turn("claude-fable-5-1[1m]", "claude-fable-5-1", "msg_2")},
+            "judge-fable#1": {"agent": "a2", "turns": turn("claude-fable-5-2[1m]", "claude-fable-5-2", "msg_2")},
         },
     )
     report = evidence.evaluate(result(dispatch("judge-grok#1", GROK), dispatch("judge-fable#1", FABLE)), wf)
@@ -126,20 +126,20 @@ def test_label_only_addresses_the_transcript_and_proves_nothing(tmp_path):
     wf = build(
         tmp_path,
         {
-            "judge-grok#1": {"agent": "a1", "turns": turn("claude-fable-5-1[1m]", "claude-fable-5-1", "msg_1")},
+            "judge-grok#1": {"agent": "a1", "turns": turn("claude-fable-5-2[1m]", "claude-fable-5-2", "msg_1")},
             "judge-grok#1:replacement": {
                 "agent": "a2",
-                "turns": turn("claude-fable-5-1[1m]", "claude-fable-5-1", "msg_2"),
+                "turns": turn("claude-fable-5-2[1m]", "claude-fable-5-2", "msg_2"),
             },
         },
     )
     # Same label text, selected definition decides: a Grok seat answered by Fable is a fallback...
     (unit,) = evidence.evaluate(result(dispatch("judge-grok#1", GROK)), wf)["units"]
-    assert unit["state"] == "fallback" and unit["resolvedModel"] == "claude-fable-5-1"
-    assert "answered by claude-fable-5-1, not grok-4.7" in unit["reasons"]
+    assert unit["state"] == "fallback" and unit["resolvedModel"] == "claude-fable-5-2"
+    assert "answered by claude-fable-5-2, not grok-4.7" in unit["reasons"]
     # ...and a Fable definition under a misleading label is verified as Fable, not as Grok.
     (unit,) = evidence.evaluate(result(dispatch("judge-grok#1:replacement", FABLE)), wf)["units"]
-    assert unit["state"] == "verified" and unit["requestedModel"] == "claude-fable-5-1[1m]"
+    assert unit["state"] == "verified" and unit["requestedModel"] == "claude-fable-5-2[1m]"
 
 
 def test_missing_transcript_or_answered_turn_is_unverified_not_valid(tmp_path):

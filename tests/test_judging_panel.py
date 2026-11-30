@@ -426,7 +426,7 @@ def test_a_judge_cancelled_by_admission_is_a_missing_result():
             [],
             "judge-grok is unavailable (Required model ID grok-4.7 is not advertised by the proxy)",
         ),
-        (panel(**{"judge-fable": {"catalogModel": "claude-fable-5-1[1m]"}}), [], "catalog evidence for judge-fable"),
+        (panel(**{"judge-fable": {"catalogModel": "claude-fable-5-2[1m]"}}), [], "catalog evidence for judge-fable"),
         (panel(**{"judge-fable": {"catalogModel": None}}), [], "catalog evidence for judge-fable"),
         (panel(**{"judge-astra": {"agentType": "vidi-skills:astra-reviewer"}}), [], "catalog evidence for judge-astra"),
         (panel(**{"judge-astra": {"requestedModel": ""}}), [], "catalog evidence for judge-astra"),
@@ -443,7 +443,7 @@ def test_a_panel_missing_a_judge_or_beside_a_boss_refuses_to_start(judges, boss,
 
 
 def test_prepare_reports_the_three_judges_against_the_bare_catalog_ids(tmp_path, monkeypatch):
-    opener = catalog(monkeypatch, {"data": [{"id": "claude-fable-5-1"}, {"id": "gpt-6.2-astra"}, {"id": "grok-4.7"}]})
+    opener = catalog(monkeypatch, {"data": [{"id": "claude-fable-5-2"}, {"id": "gpt-6.2-astra"}, {"id": "grok-4.7"}]})
     env = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:8319", "ANTHROPIC_AUTH_TOKEN": "fixture-secret"}
     setup = prepare.prepare(tmp_path, probe_proxy=True, env=env, panel=True)
     opener.open.assert_called_once()
@@ -475,10 +475,10 @@ def test_prepare_marks_an_unadvertised_judge_unavailable_and_the_workflow_refuse
     )
     fable = setup["judges"]["judge-fable"]
     assert not fable["available"] and fable["catalogModel"] is None
-    assert fable["reason"] == "Required model ID claude-fable-5-1 is not advertised by the proxy"
+    assert fable["reason"] == "Required model ID claude-fable-5-2 is not advertised by the proxy"
     assert setup["judges"]["judge-astra"]["available"] and setup["judges"]["judge-grok"]["available"]
     error = workflow({"judges": setup["judges"]}, ONE, succeeds=False)["error"]
-    assert "judge-fable is unavailable (Required model ID claude-fable-5-1 is not advertised" in error
+    assert "judge-fable is unavailable (Required model ID claude-fable-5-2 is not advertised" in error
 
 
 def test_without_the_panel_request_judges_are_null_and_nothing_extra_is_probed(tmp_path, monkeypatch):
@@ -491,7 +491,7 @@ def test_without_the_panel_request_judges_are_null_and_nothing_extra_is_probed(t
     probe.assert_not_called()
     # Requesting the panel is what makes the catalog worth asking, even with every direct lane disabled.
     monkeypatch.setattr(
-        prepare, "proxy_models", lambda env: ({"claude-fable-5-1", "gpt-6.2-astra", "grok-4.7"}, "advertised")
+        prepare, "proxy_models", lambda env: ({"claude-fable-5-2", "gpt-6.2-astra", "grok-4.7"}, "advertised")
     )
     with_panel = prepare.prepare(tmp_path, disabled, probe_proxy=True, env={}, panel=True)
     assert all(j["available"] for j in with_panel["judges"].values())

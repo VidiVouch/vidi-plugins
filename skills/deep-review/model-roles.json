@@ -1,9 +1,9 @@
 {
   "judge-fable": {
-    "model": "claude-fable-5-1[1m]",
+    "model": "claude-fable-5-2[1m]",
     "provider": "claude",
     "agent": "judge-fable",
-    "use": "Adjudication panel judge on Claude Fable 5.1 with the 1M window; packaged agent definition"
+    "use": "Adjudication panel judge on Claude Fable 5.2 with the 1M window; packaged agent definition"
   },
   "judge-astra": {
     "model": "gpt-6.2-astra[1m]",

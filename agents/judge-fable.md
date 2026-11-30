@@ -1,7 +1,7 @@
 ---
 name: judge-fable
-description: Adjudication judge for deep-review on Claude Fable 5.1, selected by agent type with its full model ID pinned here. Follows the shared judge contract; not a finding-discovery reviewer.
-model: claude-fable-5-1[1m]
+description: Adjudication judge for deep-review on Claude Fable 5.2, selected by agent type with its full model ID pinned here. Follows the shared judge contract; not a finding-discovery reviewer.
+model: claude-fable-5-2[1m]
 tools: Read, Grep, Glob, Bash(git -C * diff *), Bash(git -C * show *), Bash(git -C * ls-files *), Bash(git -C * log *), Bash(git -C * rev-parse *)
 ---
 

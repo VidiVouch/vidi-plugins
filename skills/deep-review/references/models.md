@@ -25,11 +25,12 @@ The opus-reviewer and fable-reviewer rows were added on 2026-11-30. Evidence tha
 8317 catalog advertises `claude-opus-5-5` and `claude-fable-5-2` (and the older
 `claude-fable-5-1`), and a one-turn `/v1/messages` request for each, sent through the
 CCS codex profile's local proxy with and without `[1m]`, returned a reply naming the
-requested model. That is the proxy's echo, not upstream identity.
+requested model. That is the proxy's echo, not upstream identity. On the same evidence
+judge-fable moved from `claude-fable-5-1[1m]` to `claude-fable-5-2[1m]` that day.
 
 | Role | Requested ID | Catalog ID advertised | Provider in catalog |
 | --- | --- | --- | --- |
-| judge-fable | claude-fable-5-1[1m] | claude-fable-5-1 | claude |
+| judge-fable | claude-fable-5-2[1m] | claude-fable-5-2 | claude |
 | judge-astra | gpt-6.2-astra[1m] | gpt-6.2-astra | codex |
 | judge-grok | grok-4.7 | grok-4.7 | xai |
 | astra-reviewer, astra-adversarial-reviewer | gpt-6.2-astra | gpt-6.2-astra | codex |
