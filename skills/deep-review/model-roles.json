@@ -35,6 +35,18 @@
     "agent": "grok-reviewer",
     "use": "Finding-discovery reviewer on Grok 4.7, separate from judge-grok"
   },
+  "opus-reviewer": {
+    "model": "claude-opus-5-5[1m]",
+    "provider": "claude",
+    "agent": "opus-reviewer",
+    "use": "Finding-discovery reviewer on actual Claude Opus 5.5, not the opus alias; packaged agent definition"
+  },
+  "fable-reviewer": {
+    "model": "claude-fable-5-2[1m]",
+    "provider": "claude",
+    "agent": "fable-reviewer",
+    "use": "Finding-discovery reviewer on actual Claude Fable 5.2, not the fable alias; packaged agent definition"
+  },
   "implementer-opus": {
     "model": "claude-opus-5-5[1m]",
     "provider": "claude",

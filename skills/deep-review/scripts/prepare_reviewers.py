@@ -18,6 +18,8 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[1]
 AGENTS = SKILL.parents[1] / "agents"
 DIRECT = {
+    "opus": "opus-reviewer",
+    "fable": "fable-reviewer",
     "astra-standard": "astra-reviewer",
     "astra-adversarial": "astra-adversarial-reviewer",
     "grok": "grok-reviewer",
@@ -199,14 +201,15 @@ def prepare(repo, config=None, probe_proxy=False, env=None, panel=False):
         elif key in DIRECT:
             name = DIRECT[key]
             model = agent_model(name)
+            bare = catalog_id(model)
             item.update(agentType=f"vidi-skills:{name}", requestedModel=model)
-            item["available"] = models is not None and model in models
+            item["available"] = models is not None and bare in models
             item["reason"] = (
                 proxy_reason
                 if models is None or item["available"]
-                else f"Required model ID {model} is not advertised by the proxy"
+                else f"Required model ID {bare} is not advertised by the proxy"
             )
-            item["catalogModel"] = model if item["available"] else None
+            item["catalogModel"] = bare if item["available"] else None
             item["resolvedModel"] = None
             item["upstreamModel"] = None
         elif key in CLI:

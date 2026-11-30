@@ -6,6 +6,8 @@
 | --- | --- | --- |
 | claude-bugs | required | Existing opus-alias agent |
 | claude-conventions | required | Existing sonnet-alias agent |
+| opus | optional | vidi-skills:opus-reviewer, model claude-opus-5-5[1m] |
+| fable | optional | vidi-skills:fable-reviewer, model claude-fable-5-2[1m] |
 | astra-standard | optional | vidi-skills:astra-reviewer, model gpt-6.2-astra |
 | astra-adversarial | optional | vidi-skills:astra-adversarial-reviewer, model gpt-6.2-astra |
 | grok | optional | vidi-skills:grok-reviewer, model grok-4.7 |
@@ -21,6 +23,11 @@ No context-window or speed suffix
 is assumed: the exact configured ID must appear in the proxy catalog. Changing
 an ID requires changing its definition and rechecking the route. Local aliases
 can still remap the existing Claude lanes; their names do not prove model identity.
+The `opus` and `fable` lanes are the Claude reviews that survive such a remap:
+under the CCS codex profile `opus` and `fable` resolve to GPT models, so
+`claude-bugs` runs on one of them, while these two lanes still request the
+pinned Claude IDs. Like the judges, their catalog check uses the bare ID,
+because Claude Code strips the `[1m]` marker before the request leaves it.
 The direct agent definitions restrict tools to file inspection and selected Git
 inspection commands. This is not a replacement for the host permission/sandbox
 boundary or proof of upstream tool compatibility.
@@ -40,6 +47,7 @@ fields are errors. No network call or wrapper is launched for a disabled lane.
 ```json
 {
   "grok": {"policy": "required"},
+  "fable": {"policy": "required"},
   "cubic": {"policy": "disabled", "reason": "Subscription expired"},
   "coderabbit": {"policy": "disabled", "reason": "Subscription expired"}
 }

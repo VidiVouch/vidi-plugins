@@ -147,11 +147,15 @@ const SPEC_DIR = A.specDir || `${A.repoRoot}/.claude/skills/deep-review/reviewer
 const CODEX_FAMILY = /^(codex|gpt-?5|sol|terra|luna)/i
 
 // Named direct agents own their full model IDs. Never override them with an alias.
+// opus and fable are the Claude lanes that keep their identity when a launching
+// profile remaps the opus/fable aliases; claude-bugs and claude-conventions follow it.
 // External services are opt-in, even for legacy callers supplying tools=true.
 // serialInRange is retained only for the external adapters' checkout behavior.
 const REGISTRY = [
   { key: 'claude-bugs', policy: 'required', model: 'opus', effort: 'high' },
   { key: 'claude-conventions', policy: 'required', model: 'sonnet', effort: 'medium' },
+  { key: 'opus', policy: 'optional', agentType: 'vidi-skills:opus-reviewer' },
+  { key: 'fable', policy: 'optional', agentType: 'vidi-skills:fable-reviewer' },
   { key: 'astra-standard', policy: 'optional', agentType: 'vidi-skills:astra-reviewer' },
   { key: 'astra-adversarial', policy: 'optional', agentType: 'vidi-skills:astra-adversarial-reviewer' },
   { key: 'grok', policy: 'optional', agentType: 'vidi-skills:grok-reviewer' },
@@ -990,7 +994,7 @@ const REVIEWERS = REGISTRY.filter((r) => {
   if (!c || !['disabled', 'optional', 'required'].includes(c.policy) || typeof c.available !== 'boolean') {
     throw new Error(`deep-review: invalid policy/capability for ${r.key}`)
   }
-  if (r.agentType && c.available && (c.agentType !== r.agentType || !c.requestedModel || c.catalogModel !== c.requestedModel)) {
+  if (r.agentType && c.available && (c.agentType !== r.agentType || !c.requestedModel || c.catalogModel !== c.requestedModel.replace(/\[1m\]$/, ''))) {
     throw new Error(`deep-review: missing named-model catalog evidence for ${r.key}`)
   }
   const reason = c.reason || (c.policy === 'disabled' ? 'Disabled by policy' : 'Capability was not established')

@@ -99,7 +99,8 @@ def catalog(monkeypatch, payload):
 
 
 def test_direct_catalog_and_auth_are_not_upstream_proof(tmp_path, monkeypatch):
-    opener = catalog(monkeypatch, {"data": [{"id": "gpt-6.2-astra"}, {"id": "grok-4.7"}]})
+    ids = ["gpt-6.2-astra", "grok-4.7", "claude-opus-5-5", "claude-fable-5-2"]
+    opener = catalog(monkeypatch, {"data": [{"id": i} for i in ids]})
     result = prepare.prepare(
         tmp_path,
         probe_proxy=True,
@@ -316,6 +317,10 @@ def workflow(
     return json.loads(result.stdout)
 
 
+# Admission tests pin exact dispatch orders over these three lanes; they test queueing, not the lane set.
+ADMISSION_LANES = ("astra-standard", "astra-adversarial", "grok")
+
+
 def direct(key="grok", policy="optional", available=True):
     name = prepare.DIRECT[key]
     model = prepare.agent_model(name)
@@ -324,9 +329,36 @@ def direct(key="grok", policy="optional", available=True):
         "available": available,
         "agentType": f"vidi-skills:{name}",
         "requestedModel": model,
-        "catalogModel": model if available else None,
+        "catalogModel": prepare.catalog_id(model) if available else None,
         "reason": "fixture",
     }
+
+
+def test_claude_lanes_pin_full_ids_and_check_the_bare_catalog_id(tmp_path, monkeypatch):
+    """The opus/fable lanes request the pinned [1m] ID and are available only when the bare ID is advertised."""
+    assert prepare.agent_model("opus-reviewer") == "claude-opus-5-5[1m]"
+    assert prepare.agent_model("fable-reviewer") == "claude-fable-5-2[1m]"
+    env = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:8317"}
+    catalog(monkeypatch, {"data": [{"id": "claude-opus-5-5"}, {"id": "claude-fable-5-2"}]})
+    result = prepare.prepare(tmp_path, probe_proxy=True, env=env)["reviewers"]
+    for key, bare in (("opus", "claude-opus-5-5"), ("fable", "claude-fable-5-2")):
+        assert result[key]["available"] and result[key]["catalogModel"] == bare
+        assert result[key]["requestedModel"] == f"{bare}[1m]"
+    # A profile that remaps the aliases advertises only the models they point at: the lanes stay unavailable.
+    catalog(monkeypatch, {"data": [{"id": "gpt-6.2-sol"}, {"id": "gpt-6.2-astra"}]})
+    remapped = prepare.prepare(tmp_path, probe_proxy=True, env=env)["reviewers"]
+    assert not remapped["opus"]["available"] and not remapped["fable"]["available"]
+    assert "claude-fable-5-2 is not advertised" in remapped["fable"]["reason"]
+
+
+def test_claude_lane_dispatches_by_definition_and_refuses_suffixed_catalog_evidence():
+    data = workflow({"reviewers": {"fable": direct("fable")}})
+    call = next(c for c in data["calls"] if c["opts"]["label"] == "fable#1")
+    assert call["opts"]["agentType"] == "vidi-skills:fable-reviewer" and "model" not in call["opts"]
+    assert data["result"]["coverage"]["fable"]["requestedModel"] == "claude-fable-5-2[1m]"
+    suffixed = {**direct("fable"), "catalogModel": "claude-fable-5-2[1m]"}
+    error = workflow({"reviewers": {"fable": suffixed}}, succeeds=False)["error"]
+    assert "missing named-model catalog evidence for fable" in error
 
 
 def test_legacy_tools_do_not_auto_enable_services():
@@ -340,8 +372,8 @@ def test_legacy_tools_do_not_auto_enable_services():
 def test_direct_agents_preserve_schema_without_alias_override():
     data = workflow({"reviewers": {key: direct(key) for key in prepare.DIRECT}})
     calls = [call for call in data["calls"] if call["opts"].get("agentType")]
-    assert len(calls) == 3
-    assert len({c["opts"]["agentType"] for c in calls}) == 3
+    assert len(calls) == len(prepare.DIRECT)
+    assert len({c["opts"]["agentType"] for c in calls}) == len(prepare.DIRECT)
     for call in calls:
         assert "model" not in call["opts"] and "effort" not in call["opts"]
         assert "schema" in call["opts"]
@@ -735,7 +767,7 @@ def test_required_failure_stops_waiting_dispatches():
 @pytest.mark.parametrize("reason", ["quota exhausted", "HTTP 429", "authentication failed", "cancelled"])
 def test_terminal_optional_failure_stops_waiting_dispatches(reason):
     data = workflow(
-        {"reviewers": {key: direct(key) for key in prepare.DIRECT}, "limits": {"concurrency": 1}},
+        {"reviewers": {key: direct(key) for key in ADMISSION_LANES}, "limits": {"concurrency": 1}},
         {
             "astra-standard#1": {"findings": [], "degraded": True, "reason": reason},
         },
@@ -767,7 +799,7 @@ def test_unknown_budget_is_reported_unknown_and_configured_limits_still_apply():
 def test_stop_accounts_for_in_flight_work_and_cancels_the_queue():
     """A terminal failure stops the queue at the next launch check; units already running finish and are counted."""
     data = workflow(
-        {"reviewers": {key: direct(key) for key in prepare.DIRECT}, "limits": {"concurrency": 2}},
+        {"reviewers": {key: direct(key) for key in ADMISSION_LANES}, "limits": {"concurrency": 2}},
         {"astra-standard#1": {"findings": [], "degraded": True, "reason": "quota exhausted"}},
     )
     admission = data["result"]["admission"]
@@ -799,7 +831,7 @@ def test_stop_accounts_for_in_flight_work_and_cancels_the_queue():
 def test_runtime_cancellation_stops_queued_work():
     """An agent() call rejected with a cancellation leaves the units still waiting for a slot unstarted."""
     data = workflow(
-        {"reviewers": {key: direct(key) for key in prepare.DIRECT}, "limits": {"concurrency": 1}},
+        {"reviewers": {key: direct(key) for key in ADMISSION_LANES}, "limits": {"concurrency": 1}},
         {"astra-standard#1": "__throw__:request cancelled by the runtime"},
     )
     assert [c["opts"]["label"] for c in data["calls"]] == ["claude-bugs#1", "claude-conventions#1", "astra-standard#1"]

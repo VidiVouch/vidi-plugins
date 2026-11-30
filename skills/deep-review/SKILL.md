@@ -44,7 +44,9 @@ freezes a worktree, the code under review lives at a *second* path:
 
 Reviewer selection is policy-first, not executable-first. See Phase -2 and
 [reviewer configuration](references/reviewers.md). The shipped named agents run
-Astra standard, Astra adversarial, and Grok directly through a configured proxy;
+Opus, Fable, Astra standard, Astra adversarial, and Grok directly through a
+configured proxy, each on the full model ID pinned in its definition (so the
+`opus` and `fable` lanes stay Claude when a profile remaps those aliases);
 they do not invoke Codex/Grok CLIs or Sonnet wrappers. These are discovery roles,
 not the separate boss/judging stage. Native Codex, the legacy companion, Cubic,
 and CodeRabbit remain explicit opt-ins. No subscriptions are assumed.

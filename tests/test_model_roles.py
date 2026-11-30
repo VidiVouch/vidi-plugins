@@ -19,11 +19,21 @@ REQUESTED = {
     "judge-astra",
     "judge-grok",
     "grok-reviewer",
+    "opus-reviewer",
+    "fable-reviewer",
     "implementer-opus",
     "fixer-opus",
     "permission-classifier",
 }
-CATALOG = ["claude-fable-5-1", "gpt-6.2-astra", "grok-4.7", "claude-opus-5-5", "claude-sonnet-5", "gpt-6.1-sol"]
+CATALOG = [
+    "claude-fable-5-1",
+    "claude-fable-5-2",
+    "gpt-6.2-astra",
+    "grok-4.7",
+    "claude-opus-5-5",
+    "claude-sonnet-5",
+    "gpt-6.1-sol",
+]
 
 
 @pytest.fixture(autouse=True)

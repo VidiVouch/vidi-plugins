@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 from conftest import REPO
-from test_deep_review import CLEAN, SKILL, direct, prepare, workflow
+from test_deep_review import ADMISSION_LANES, CLEAN, SKILL, direct, prepare, workflow
 from test_reuse_result import review_result
 from test_run_attempt import FINDING, classify, manifest_of, result_path, retry, script, write_result
 from test_run_attempt import case as attempt_case
@@ -494,7 +494,7 @@ def test_a_replayed_transient_failure_stays_a_failure_under_every_identity(conte
 # The real deep-review.workflow.js runs under the Node mock from test_deep_review, bound to a real manifest,
 # and its result is saved where the manifest declares it; the helpers then read that file like any other.
 
-DIRECT = {key: direct(key) for key in prepare.DIRECT}
+DIRECT = {key: direct(key) for key in ADMISSION_LANES}
 
 
 def mocked(c, responses=None, *, path=None, reviewers=None, **args):

@@ -21,6 +21,12 @@ catalog advertising `gpt-6.2-astra` and `gpt-6.2-sol` (as well as the older
 codex-cli 0.167.0 completes a read-only `codex exec --model <id>` turn on `gpt-6.2-astra`,
 `gpt-6.2-sol` and `gpt-6.1-terra`. Execution through the proxy remains unverified, as above.
 
+The opus-reviewer and fable-reviewer rows were added on 2026-11-30. Evidence that day: the
+8317 catalog advertises `claude-opus-5-5` and `claude-fable-5-2` (and the older
+`claude-fable-5-1`), and a one-turn `/v1/messages` request for each, sent through the
+CCS codex profile's local proxy with and without `[1m]`, returned a reply naming the
+requested model. That is the proxy's echo, not upstream identity.
+
 | Role | Requested ID | Catalog ID advertised | Provider in catalog |
 | --- | --- | --- | --- |
 | judge-fable | claude-fable-5-1[1m] | claude-fable-5-1 | claude |
@@ -28,6 +34,8 @@ codex-cli 0.167.0 completes a read-only `codex exec --model <id>` turn on `gpt-6
 | judge-grok | grok-4.7 | grok-4.7 | xai |
 | astra-reviewer, astra-adversarial-reviewer | gpt-6.2-astra | gpt-6.2-astra | codex |
 | grok-reviewer | grok-4.7 | grok-4.7 | xai |
+| opus-reviewer | claude-opus-5-5[1m] | claude-opus-5-5 | claude |
+| fable-reviewer | claude-fable-5-2[1m] | claude-fable-5-2 | claude |
 | implementer-opus, fixer-opus | claude-opus-5-5[1m] | claude-opus-5-5 | claude |
 | permission-classifier | claude-sonnet-5 | claude-sonnet-5 | claude |
 
@@ -80,6 +88,7 @@ stops a unit that sets both.
 | --- | --- | --- |
 | judge-fable, judge-astra, judge-grok | `agents/judge-<name>.md`, one shared body (judge-contract.md) | as in the table above |
 | astra-reviewer, astra-adversarial-reviewer, grok-reviewer | `agents/<name>.md` | gpt-6.2-astra, grok-4.7 |
+| opus-reviewer, fable-reviewer | `agents/<name>.md` | claude-opus-5-5[1m], claude-fable-5-2[1m] |
 | implementer-opus | `agents/implementer.md` | claude-opus-5-5[1m] |
 | fixer-opus | `agents/fixer.md` | claude-opus-5-5[1m] |
 | permission-classifier | none; the env key `CLAUDE_CODE_AUTO_MODE_MODEL` (MODEL-4) | claude-sonnet-5 |

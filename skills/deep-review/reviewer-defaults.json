@@ -1,6 +1,8 @@
 {
   "claude-bugs": {"policy": "required"},
   "claude-conventions": {"policy": "required"},
+  "opus": {"policy": "optional"},
+  "fable": {"policy": "optional"},
   "astra-standard": {"policy": "optional"},
   "astra-adversarial": {"policy": "optional"},
   "grok": {"policy": "optional"},
