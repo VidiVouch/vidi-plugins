@@ -1,0 +1,27 @@
+skills/deep-review/deep-review.workflow.js
+  s_03884f112049a1::t_e01c34345ad89f 1166,1289-1290
+tests/test_deep_review.py
+  s_03884f112049a1::t_cdf134c71bc8ea 436,872,890,899,901
+tests/test_fixer_ownership.py
+  s_03884f112049a1::t_0968d25cca4272 78-83
+tests/test_named_agents.py
+  s_03884f112049a1::t_36c653921c6230 69,78,90
+tests/test_run_gate.py
+  s_03884f112049a1::t_92e293ad3d4d8a 133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fdd449fd5ae9a4698e0945fdd523260478bd3b33",
+  "prompts": {},
+  "sessions": {
+    "s_03884f112049a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a02ff12c-5902-465d-8d6b-b3546ac0e382",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    }
+  }
+}
