@@ -1,0 +1,25 @@
+agents/design-judge-fable.md
+  s_0893583e969246::t_a6f201732ac2c8 4
+skills/design-loop/design-loop.workflow.js
+  s_0893583e969246::t_dce6ff3cfeae68 10
+skills/design-loop/references/setup.md
+  s_0893583e969246::t_5cbe742e8cf1f1 10
+skills/design-loop/scripts/prepare.py
+  s_0893583e969246::t_d8f5b875e56edb 16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e168f4a398a89a70412fda58d310941f3b458456",
+  "prompts": {},
+  "sessions": {
+    "s_0893583e969246": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e45d928a-b8b1-43d8-b91d-f4d815aa44f2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    }
+  }
+}
