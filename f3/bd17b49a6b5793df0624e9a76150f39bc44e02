@@ -1,0 +1,80 @@
+skills/design-loop/design-loop.workflow.js
+  s_d58fee94cc00b9::t_8fa541f995bc20 1-24,27-147,154-173,175-189
+  s_d58fee94cc00b9::t_e74c5837c5c8f3 148-153
+  s_d58fee94cc00b9::t_4ec9ccf1fbc60d 25-26
+  s_d58fee94cc00b9::t_4234f58a166a49 174
+agents/design-judge-astra.md
+  s_d58fee94cc00b9::t_49218012995192 8-12
+  s_d58fee94cc00b9::t_db9d4e09b71509 1-7,13-20
+skills/design-loop/evals/evals.json
+  s_d58fee94cc00b9::t_a976448e98a58b 1-23
+README.md
+  s_d58fee94cc00b9::t_3e09f9945aaa01 13
+skills/design-loop/references/critic-contract.md
+  s_d58fee94cc00b9::t_eb9a8b8a8efc63 1-62
+skills/design-loop/scripts/prepare.py
+  s_d58fee94cc00b9::t_49d5457f1abc4a 136-137
+  s_d58fee94cc00b9::t_89aa587a17c999 227
+  s_d58fee94cc00b9::t_a470e192e4ddf2 114-118
+  s_d58fee94cc00b9::t_037f72f52f2232 186
+  s_d58fee94cc00b9::t_ce3bb24d4428e8 220-222,224
+  s_d58fee94cc00b9::t_7736bdae37fe8a 1-113,119-135,138-185,187-219,223,225-226,228-237
+  s_0893583e969246::t_518c3106dbf9de 238-255
+skills/design-loop/SKILL.md
+  s_d58fee94cc00b9::t_ff029903a8c4ce 1-146
+tests/test_design_loop.py
+  s_d58fee94cc00b9::t_ce17cadb91c923 1-12,14-67,69-298,322-419
+  s_d58fee94cc00b9::t_8b6cd03dca521b 299-321
+  s_d58fee94cc00b9::t_042e40e755ea33 13
+  s_d58fee94cc00b9::t_4a9ecf625739e6 68
+skills/design-loop/judge-output.schema.json
+  s_d58fee94cc00b9::t_aa383bd336031a 1-93
+agents/design-judge-grok.md
+  s_d58fee94cc00b9::t_662dd28ae586cf 8-12
+  s_d58fee94cc00b9::t_1206edf4a03019 1-7,13-20
+agents/design-judge-fable.md
+  s_d58fee94cc00b9::t_6bf75d740d3dbc 8-12
+  s_d58fee94cc00b9::t_2049cc7de75b17 1-7,13-20
+skills/design-loop/references/setup.md
+  s_d58fee94cc00b9::t_a9a5ff6c95f63f 1-4,7-13,16-178
+  s_d58fee94cc00b9::t_213bd315f60fc3 14-15
+  s_d58fee94cc00b9::t_c5e629194fd7e8 5-6
+.claude-plugin/plugin.json
+  s_0893583e969246::t_3f3ce0e7f9b94b 3-4
+.codex-plugin/plugin.json
+  s_0893583e969246::t_5f070216bcf58e 3-4
+skills/codex-cli/SKILL.md
+  s_0893583e969246::t_0f61647107e410 11-12
+skills/deep-review/SKILL.md
+  s_0893583e969246::t_c23ec4eef41781 68,71-72
+skills/deep-review/deep-review.workflow.js
+  s_0893583e969246::t_9db9f57ee447e5 39,146-148,722,729
+skills/rebuild-examine/SKILL.md
+  s_0893583e969246::t_c919d1881c9274 57
+tests/test_deep_review.py
+  s_0893583e969246::t_bc739cffec05c2 1130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f3bd17b49a6b5793df0624e9a76150f39bc44e02",
+  "prompts": {},
+  "sessions": {
+    "s_0893583e969246": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e45d928a-b8b1-43d8-b91d-f4d815aa44f2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    },
+    "s_d58fee94cc00b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c9c4c08a-a77f-46df-997a-622c900c959a",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    }
+  }
+}
