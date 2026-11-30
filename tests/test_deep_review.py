@@ -1127,7 +1127,7 @@ def test_wrapper_dispatches_name_their_actual_executor():
     """The codex boss is a thin sonnet wrapper around codex exec: its dispatch record attributes the ruling to codex
     exec and names the wrapper, so the wrapper's model never reads as the arbiter. Native units carry no such record."""
     ruling = {"rulings": [{"id": 0, "real": True, "severity": "warning"}]}
-    data = workflow({"boss": ["gpt-5.6-terra"]}, {**ONE_FINDING, "gpt-5.6:boss:gpt-5.6-terra#1": ruling})
+    data = workflow({"boss": ["gpt-5.6-terra"]}, {**ONE_FINDING, "codex:boss:gpt-5.6-terra#1": ruling})
     boss = next(c for c in data["calls"] if c["opts"]["phase"] == "Judge")
     assert boss["opts"]["model"] == "sonnet" and "thin wrapper" in boss["prompt"]
     entry = next(d for d in data["result"]["admission"]["dispatches"] if d["phase"] == "Judge")

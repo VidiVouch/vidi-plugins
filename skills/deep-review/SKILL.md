@@ -65,11 +65,11 @@ Parse the user's args (`$ARGUMENTS`) for:
 - `--max-rounds <n>` — cap on review↔fix rounds (default: 3)
 - `--boss <model>` - the **arbiter** with final say over the panel (dedup →
   real-vs-noise → severity → verdict). Default: **inherit the session model** (the
-  runtime is Claude, always). `--boss codex` = gpt-5.x via `codex exec`, right for
+  runtime is Claude, always). `--boss codex` = a GPT model via `codex exec`, right for
   **logic**-shaped arbitration (correctness/repro; high intelligence, near-free).
   `--boss fable` / `--boss opus` for **taste**-shaped work (design/API/copy), where
-  gpt-5.x is weak; a wrong-tiered boss is worse than none. Codex-family ids
-  (`codex`,`gpt-5.x`,`sol`,`terra`,`luna`) route to `codex exec -s read-only`;
+  GPT's taste is weak; a wrong-tiered boss is worse than none. Codex-family ids
+  (`codex`,`gpt-5.x`,`gpt-6.x`,`sol`,`terra`,`luna`,`astra`) route to `codex exec -s read-only`;
   Claude-family (`opus`/`fable`/`sonnet`) run in-process. One model only: the
   single-boss form is unchanged, and the earlier two-model form
   (`logicBoss,tasteBoss`, a domain-authoritative merge) is retired. It asked each

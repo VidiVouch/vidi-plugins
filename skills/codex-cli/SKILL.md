@@ -8,7 +8,8 @@ description: Shared mechanics for invoking the Codex CLI (gpt-6.1-terra, gpt-6.2
 This skill covers the Codex CLI harness, not every route to its underlying
 models. A configured compatible proxy can also serve Astra directly to a named
 Claude Code agent; that does not reproduce Codex's native review behavior. Do not
-assume the user's CLI default or proxy catalog. Pass an explicit supported model
+assume the user's CLI default or proxy catalog (`~/.codex/config.toml`
+named `gpt-6.2-sol` on 2026-11-25). Pass an explicit supported model
 when the task requires one: gpt-6.1-terra for routine work, gpt-6.2-sol for larger
 tasks, and gpt-6.2-astra for critical decisions, subject to actual availability
 (there is no gpt-6.2-terra; see the 0.167.0 entry below). The historical

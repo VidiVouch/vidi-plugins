@@ -36,7 +36,7 @@ export const meta = {
 //                 `teams` fix-strategy passes false and fixes via a main-agent team)
 //   maxRounds   : int   — hard cap on review↔fix rounds (default 3)
 //   boss        : string[], one arbiter model, or [] to inherit the session model.
-//                 ['codex'] = gpt-5.x via codex exec. More than one entry is refused:
+//                 ['codex'] = the Codex CLI's model via codex exec. More than one entry is refused:
 //                 the two-slot logic/taste merge is retired (BOSS below).
 //   judges      : null | the judge evidence prepare_reviewers.py --panel reports:
 //                 { 'judge-fable': {agentType, requestedModel, catalogModel, available, reason}, ... }.
@@ -143,8 +143,9 @@ if (REDUCED && !PANEL) throw new Error('deep-review: reducedPanel authorizes a t
 const FIXER_CAP = 5 // each fixer owns a disjoint file bucket
 const SPEC_DIR = A.specDir || `${A.repoRoot}/.claude/skills/deep-review/reviewers`
 // Codex-family boss ids route through `codex exec`; everything else is a native
-// in-process Claude agent. Adding gpt-5.6 (sol/terra/luna) needs no code change.
-const CODEX_FAMILY = /^(codex|gpt-?5|sol|terra|luna)/i
+// in-process Claude agent. A new GPT id (gpt-5.x, gpt-6.x; sol/terra/luna/astra)
+// needs no code change.
+const CODEX_FAMILY = /^(codex|gpt-?[56]|sol|terra|luna|astra)/i
 
 // Named direct agents own their full model IDs. Never override them with an alias.
 // opus and fable are the Claude lanes that keep their identity when a launching
@@ -718,14 +719,14 @@ async function runBoss(findings, model, roundNo) {
   const slot = model || 'inherit'
   if (CODEX_FAMILY.test(model || '')) {
     const wrapper = [
-      `You are a thin wrapper — do not judge yourself. Read ${A.repoRoot}/.claude/skills/codex-cli/SKILL.md for Codex CLI mechanics, then run gpt-5.x as the review ARBITER, READ-ONLY, targeting ${A.repoRoot}.`,
+      `You are a thin wrapper — do not judge yourself. Read ${A.repoRoot}/.claude/skills/codex-cli/SKILL.md for Codex CLI mechanics, then run the Codex model as the review ARBITER, READ-ONLY, targeting ${A.repoRoot}.`,
       `Invoke Codex read-only: \`codex exec -s read-only\`${model === 'codex' ? ' (CLI default model)' : ` --model ${model}`}, targeting ${A.repoRoot}, passing the judging prompt below; parse the JSONL final message.`,
       `JUDGING PROMPT >>>\n${bossPrompt(findings)}\n<<<`,
       `Return ONLY the arbiter's JSON verbatim: {"rulings":[...], "summary":"..."}.`,
     ].join('\n\n')
     return dispatch(
       wrapper,
-      { label: `gpt-5.6:boss:${slot}#${roundNo}`, phase: 'Judge', schema: BOSS_OUT, model: 'sonnet', effort: 'low' },
+      { label: `codex:boss:${slot}#${roundNo}`, phase: 'Judge', schema: BOSS_OUT, model: 'sonnet', effort: 'low' },
       { kind: 'codex exec', model: model === 'codex' ? 'codex default' : model, wrapper: 'sonnet' },
     ).catch(() => null)
   }
