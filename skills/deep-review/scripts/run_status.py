@@ -209,6 +209,8 @@ def blocking(report, result, manifest_path):
     reasons = report["reasons"]
     manifest = f'--manifest "{manifest_path}"'
     first = reasons[0] if reasons else None
+    if report["retryHold"]:
+        return {"stage": "retry reconciliation", "reason": report["retryHold"]["reason"], "command": None}
     if category in {"accepted", "changes-required"}:
         return None
     if category == "complete":
@@ -240,6 +242,12 @@ def blocking(report, result, manifest_path):
         }
     if category == "stale":
         return {"stage": "inputs", "reason": first, "command": python("run_manifest.py", "init", "...")}
+    if category == "repair-drift-unknown":
+        return {
+            "stage": "repair reconciliation",
+            "reason": "preserve the patch and inspect expected repairs versus unrelated or mixed drift before a fresh review",
+            "command": None,
+        }
     if category == "modified":
         reason = "fixes were applied; the tree no longer matches the manifest and needs one fresh read-only review"
         return {"stage": "post-fix review", "reason": reason, "command": python("run_manifest.py", "init", "...")}
@@ -272,6 +280,9 @@ def recovery(report, result, manifest, manifest_path):
         "terminal": report["terminal"],
         "retryable": report["retryable"],
         "treeDrift": report["treeDrift"],
+        "fixState": report["fixState"],
+        "retryClaim": report["retryClaim"],
+        "retryHold": report["retryHold"],
         "replacedBy": report["replacedBy"],
         "blocking": blocking(report, result, manifest_path),
         "next": report["next"],

@@ -68,9 +68,9 @@ def register(path, pid):
 
 
 def members(pgid):
-    """Pids of the processes still running in a group. A group id is not reallocated while the group has
-    members, so once the registered leader has exited these are still the children it left behind."""
+    """Live pids in a group; membership alone does not prove the group's generation."""
     result = subprocess.run(["ps", "-axo", "pid=,pgid=,stat="], capture_output=True, text=True, check=False)
+    require(result.returncode == 0, "cannot inspect process group")
     rows = (line.split() for line in result.stdout.splitlines())
     return [int(pid) for pid, group, state, *_ in rows if int(group) == pgid and not state.startswith("Z")]
 
@@ -85,38 +85,52 @@ def owned(entry):
     return True
 
 
-def running(entry):
-    """True while the registered process is ours and alive, or, once it has exited, while its group still has members."""
+def cleanup_state(entry):
+    """Fail closed if a live group's generation cannot be tied to the registered process."""
     state = owned(entry)
+    if state is False:
+        return "reused"
     if state is None:
-        return bool(members(entry["pgid"]))
-    return state
+        # The original group may have vanished and its number been reused, even if
+        # that replacement group's leader has also exited. Never signal by PGID alone.
+        return "unverified" if members(entry["pgid"]) else "gone"
+    return "running"
+
+
+def stop_entry(entry, grace=1.0):
+    """Stop one group only while its registered process proves ownership."""
+    if entry["pgid"] in (os.getpgrp(), 1):
+        outcome = "refused"  # never the caller's own session, however it got into the registry
+    else:
+        outcome = cleanup_state(entry)
+        if outcome == "running":
+            for signum in (signal.SIGTERM, signal.SIGKILL):
+                # Recheck before *each* signal, including escalation after the leader exits.
+                outcome = cleanup_state(entry)
+                if outcome != "running":
+                    break
+                try:
+                    os.killpg(entry["pgid"], signum)
+                except ProcessLookupError:
+                    outcome = cleanup_state(entry)
+                    break
+                deadline = time.monotonic() + grace
+                outcome = cleanup_state(entry)
+                while outcome in ("running", "unverified") and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                    outcome = cleanup_state(entry)
+                if outcome != "running":
+                    break
+            if outcome == "running":
+                outcome = "survived"
+            elif outcome == "gone":
+                outcome = "stopped"
+    return {**entry, "outcome": outcome}
 
 
 def stop(path, grace=1.0):
     """Stop each registered process group still alive and report every entry; the registry stays as evidence."""
-    report = []
-    for entry in load(path):
-        if owned(entry) is False:
-            outcome = "reused"  # a reused pid says nothing about the group, so it is not consulted
-        elif entry["pgid"] in (os.getpgrp(), 1):
-            outcome = "refused"  # never the caller's own session, however it got into the registry
-        elif not running(entry):
-            outcome = "gone"
-        else:
-            for signum in (signal.SIGTERM, signal.SIGKILL):
-                try:
-                    os.killpg(entry["pgid"], signum)
-                except ProcessLookupError:
-                    break
-                deadline = time.monotonic() + grace
-                while running(entry) and time.monotonic() < deadline:
-                    time.sleep(0.05)
-                if not running(entry):
-                    break
-            outcome = "survived" if running(entry) else "stopped"
-        report.append({**entry, "outcome": outcome})
-    return report
+    return [stop_entry(entry, grace) for entry in load(path)]
 
 
 def main(argv=None):

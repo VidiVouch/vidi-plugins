@@ -725,6 +725,74 @@ def test_deadline_marks_an_overdue_unit_as_the_fallback_for_a_missing_notificati
     assert "timeout" in start(ledger, "A-2", 1, "implementer", "--timeout", -1, success=False)
 
 
+@pytest.mark.parametrize("state", ["failed", "blocked-dependency", "not-started", "pre-recorded"])
+def test_manual_mark_is_scoped_to_attempt_and_replacement_can_be_accepted(case, tmp_path, state):
+    ledger, _ = case
+    close(ledger, "A-1", 1, "implementer", "failure")
+    cli("mark", "--ledger", ledger, "--task", "A-1", "--state", state, "--reason", "old attempt", "--owner", "overseer")
+    assert load(ledger)["A-1"]["mark"]["attempt"] == 1
+    assert start(ledger, "A-1", 2, "implementer")["state"] == "running"
+    record(ledger, "A-1", 2, "implementer", implement(tmp_path))
+    close(ledger, "A-1", 2, "implementer", "success")
+    record(ledger, "A-1", 2, "verifier", verify(tmp_path))
+    assert load(ledger)["A-1"]["state"] == "accepted"
+    assert load(ledger)["A-1"]["mark"]["reason"] == "old attempt"
+
+
+def test_approval_hold_survives_a_later_accepted_attempt_and_manual_mark(case, tmp_path):
+    ledger, _ = case
+    record(ledger, "A-1", 1, "implementer", implement(tmp_path))
+    close(ledger, "A-1", 1, "implementer", "success")
+    record(ledger, "A-1", 1, "verifier", verify(tmp_path, disposition="blocked-approval"))
+    close(ledger, "A-1", 1, "verifier", "success")
+    cli(
+        "mark",
+        "--ledger",
+        ledger,
+        "--task",
+        "A-1",
+        "--state",
+        "failed",
+        "--reason",
+        "later attempt failed",
+        "--owner",
+        "overseer",
+    )
+    start(ledger, "A-1", 2, "implementer")
+    record(ledger, "A-1", 2, "implementer", implement(tmp_path))
+    close(ledger, "A-1", 2, "implementer", "success")
+    record(ledger, "A-1", 2, "verifier", verify(tmp_path))
+    task = load(ledger)["A-1"]
+    assert task["state"] == "awaiting-approval"
+    assert "commits-pushes: push withheld" in task["gatedActions"]
+
+
+@pytest.mark.parametrize("outcome", ["unverified", "reused", "refused", "survived"])
+def test_close_refuses_any_unproven_process_cleanup(case, monkeypatch, tmp_path, outcome):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    from types import SimpleNamespace
+
+    import work_ledger
+
+    ledger, _ = case
+    start(ledger, "A-1", 1, "implementer")
+    before = ledger.read_bytes()
+    monkeypatch.setattr(work_ledger, "stop", lambda _: [{"outcome": outcome}])
+    options = SimpleNamespace(
+        ledger=ledger,
+        task="A-1",
+        attempt=1,
+        role="implementer",
+        outcome="failure",
+        owner="overseer",
+        repo=None,
+        evidence_root=str(tmp_path),
+    )
+    with pytest.raises(work_ledger.LedgerError, match="process"):
+        work_ledger.close(options)
+    assert ledger.read_bytes() == before
+
+
 def test_snapshot_identity_matches_run_manifest(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()

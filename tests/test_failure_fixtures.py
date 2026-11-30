@@ -453,8 +453,14 @@ def test_a_duplicate_retry_is_refused_and_an_unreturned_retry_is_not_retried(con
     # The replacement has not returned: it is neither retried nor abandoned by accident.
     waiting = retry(second)
     assert waiting.returncode == 2 and "not terminal (missing)" in waiting.stderr
-    assert [p.name for p in sorted(first.parent.parent.iterdir())] == sorted([first.parent.name, second.parent.name])
-    never_accepted(first, context.finalize, "transient", True)
+    assert [p.name for p in sorted(first.parent.parent.iterdir()) if p.is_dir()] == sorted(
+        [first.parent.name, second.parent.name]
+    )
+    claims = list(first.parent.parent.glob("retry-claim-*.json"))
+    assert len(claims) == 1
+    assert json.loads(claims[0].read_text())["priorRunId"] == manifest_of(first)["runId"]
+    never_accepted(first, context.finalize, "transient", False)
+    assert json.loads(classify(first).stdout)["retryHold"]["state"] == "replacement-present"
     never_accepted(second, finalize_only, "missing", False)
 
 

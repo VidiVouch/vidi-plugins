@@ -26,7 +26,11 @@ def by_judge(words, candidates=(CANDIDATE,), round=1):
 
 
 def judge_calls(data, round):
-    return [c for c in data["calls"] if c["opts"]["phase"] == "Judge" and c["opts"]["label"].endswith(f"#{round}")]
+    return [
+        c
+        for c in data["calls"]
+        if c["opts"]["label"].startswith(("judge-", "boss:")) and c["opts"]["label"].endswith(f"#{round}")
+    ]
 
 
 def fix_calls(data, round):

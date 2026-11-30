@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import REPO
@@ -130,7 +131,10 @@ def test_mocked_workflow_runs_the_gate_through_its_courier_and_finalize_binds_th
     data = workflow(bound_args)
     completed = data["result"]
     courier = next(c for c in data["calls"] if c["opts"]["label"] == "gate:run_gate.py#1")
-    assert f'run --manifest "{manifest}"' in courier["prompt"] and courier["opts"]["agentType"] == "vidi-skills:gate-courier"
+    assert (
+        f'run --manifest "{manifest}"' in courier["prompt"]
+        and courier["opts"]["agentType"] == "vidi-skills:gate-courier"
+    )
     on_disk = json.loads((manifest.parent / "gate-result.json").read_text())
     assert completed["gate"]["state"] == "passed" and completed["gate"]["report"] == on_disk
     assert on_disk["executor"]["helper"] == "run_gate.py" and on_disk["executor"]["pid"] != os.getpid()
@@ -355,6 +359,45 @@ def test_success_requires_a_matching_returned_review_dispatch(run):
     result.write_text(json.dumps(data))
     assert gate(manifest, "finalize", result).returncode != 0
     assert not (manifest.parent / "acceptance.json").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX signals and process groups")
+def test_gate_refuses_reused_group_after_original_and_replacement_leaders_exit(run, monkeypatch):
+    _, manifest, _ = run()
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    module = importlib.import_module("run_gate")
+    owned = importlib.import_module("owned_processes")
+    verified = module.verify_manifest(manifest)
+    monkeypatch.setattr(module, "verify_manifest", lambda path: verified)
+    entry = {"pid": 101, "pgid": 101, "started": "original generation"}
+    process = SimpleNamespace(pid=101, wait=lambda **kwargs: 0)
+    monkeypatch.setattr(module.subprocess, "Popen", lambda *args, **kwargs: process)
+    monkeypatch.setattr(module, "register", lambda path, pid: entry)
+    # The zero-exit child has been reaped. Its group's number was then reused;
+    # even the replacement leader is gone, leaving only unrelated members.
+    monkeypatch.setattr(owned, "inspect", lambda pid: None)
+    monkeypatch.setattr(owned, "members", lambda pgid: [202, 203])
+    monkeypatch.setattr(owned.os, "getpgrp", lambda: 999)
+    signals = []
+    monkeypatch.setattr(owned.os, "killpg", lambda *args: signals.append(args))
+    report = module.run_gate(manifest)
+    assert report["status"] == "failed"
+    assert report["checks"][0]["exitCode"] == 0
+    assert report["checks"][0]["status"] == "failed"
+    assert "unverified" in report["checks"][0]["cleanupError"]
+    assert json.loads((manifest.parent / "gate-result.json").read_text())["status"] == "failed"
+    assert signals == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX signals and process groups")
+def test_gate_cleanup_without_recorded_ownership_never_signals(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    module = importlib.import_module("run_gate")
+    signals = []
+    monkeypatch.setattr(module.os, "killpg", lambda *args: signals.append(args))
+    with pytest.raises(module.ManifestError, match="ownership was not recorded"):
+        module.stop_group(SimpleNamespace(pid=101), None)
+    assert signals == []
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX signals and process groups")

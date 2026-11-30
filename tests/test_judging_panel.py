@@ -128,7 +128,7 @@ def test_panel_dispatches_three_judges_by_definition_on_one_identical_brief():
     """Three Judge units, each selecting its definition by agentType alone, all handed the same brief: the frozen
     snapshot, the candidates with content ids, the REVIEW.md exclusions, the rubric and the contract paths."""
     data = workflow({"judges": panel(), "focus": "the empty-list path"}, {**ONE, **unanimous("confirmed")})
-    judges = [c for c in data["calls"] if c["opts"]["phase"] == "Judge"]
+    judges = [c for c in data["calls"] if c["opts"]["label"].startswith("judge-")]
     assert [c["opts"]["label"] for c in judges] == [f"{name}#1" for name in PANEL]
     for call in judges:
         name = call["opts"]["label"].split("#")[0]
@@ -147,7 +147,9 @@ def test_panel_dispatches_three_judges_by_definition_on_one_identical_brief():
     assert f'"input": {{"snapshotId": "{SNAPSHOT}", "round": 1}}' in text
     # Identity lines differ only by dispatch ordinal; the dispatch record names no wrapper, these are native units.
     assert len({c["prompt"].split("\n\n", 1)[0] for c in judges}) == 3
-    assert all("executor" not in d for d in data["result"]["admission"]["dispatches"] if d["phase"] == "Judge")
+    assert all(
+        "executor" not in d for d in data["result"]["admission"]["dispatches"] if d["label"].startswith("judge-")
+    )
     assert any(line.endswith(f"judges: {', '.join(PANEL)} · report-only") for line in data["logs"])
 
 
@@ -161,7 +163,7 @@ def test_no_judge_sees_another_judge_or_the_boss_vocabulary():
         "judge-grok#1": judged(reason="grok found no guard anywhere in the module"),
     }
     data = workflow({"judges": panel(), "fix": True}, {**responses, "fix:bucket1/1#1": FIX_PACKET})
-    judges = [c for c in data["calls"] if c["opts"]["phase"] == "Judge" and c["opts"]["label"].endswith("#1")]
+    judges = [c for c in data["calls"] if c["opts"]["label"].startswith("judge-") and c["opts"]["label"].endswith("#1")]
     for call in judges:
         for other in PANEL:
             assert other not in call["prompt"], f"{call['opts']['label']} names {other}"
@@ -177,16 +179,16 @@ def test_no_judge_sees_another_judge_or_the_boss_vocabulary():
             assert phrase not in call["prompt"], phrase
         assert "no other judge's result or reasoning" in call["prompt"]
     barriers = [b["name"] for b in data["result"]["admission"]["barriers"]]
-    assert barriers == ["review#1", "judge#1", "fix#1", "review#2", "judge#2", "conclude"]
+    assert barriers == ["review#1", "judge-initial#1", "judge#1", "fix#1", "review#2", "judge#2", "conclude"]
     assert all(b["open"] == 0 for b in data["result"]["admission"]["barriers"])
-    # Round 2 found nothing, so no judge was dispatched for it: two reviewers twice, three judges, one fixer.
-    assert len(data["calls"]) == 8 and not data["result"]["incomplete"]
+    # Round 2 found nothing: two reviewers twice, three judges, one fixer, two host validation couriers.
+    assert len(data["calls"]) == 10 and not data["result"]["incomplete"]
 
 
 def test_judge_schema_matches_the_judging_output_contract():
     schema = json.loads((SKILL / "judging-output.schema.json").read_text())
     data = workflow({"judges": panel()}, {**ONE, **unanimous("confirmed")})
-    runtime = next(c for c in data["calls"] if c["opts"]["phase"] == "Judge")["opts"]["schema"]
+    runtime = next(c for c in data["calls"] if c["opts"]["label"].startswith("judge-"))["opts"]["schema"]
     finding, native = runtime["properties"]["findings"]["items"], schema["properties"]["findings"]["items"]
     evidence, native_evidence = finding["properties"]["evidence"]["items"], native["properties"]["evidence"]["items"]
     for ours, theirs in ((runtime, schema), (finding, native), (evidence, native_evidence)):
@@ -397,7 +399,8 @@ def test_a_judge_cancelled_by_admission_is_a_missing_result():
         "error": "judge failed or returned no result",
     }
     assert next(d for d in result["admission"]["dispatches"] if d["label"] == "judge-grok#1")["state"] == "cancelled"
-    assert result["disposition"]["unruled"][0]["dispositions"]["judge-grok"] == "missing"
+    assert "host citation validation failed" in result["disposition"]["unruled"][0]["rounds"][0]["reason"]
+    assert not any(c["opts"]["phase"] == "Fix" for c in data["calls"])
 
 
 # ---- refusing to start ---------------------------------------------------------

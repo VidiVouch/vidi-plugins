@@ -137,6 +137,31 @@ def find(manifest, *extra):
     return script("reuse_result.py", "find", "--manifest", str(manifest), *extra)
 
 
+def test_repair_overlay_acceptance_does_not_replace_historical_scope(case):
+    _, init, accept = case
+    prior = init(repairOverlay=True)
+    assert accept(prior).returncode == 0
+    current = init(repairOverlay=False)
+    assert check(current, prior).returncode != 0
+
+
+def test_moved_shared_base_ref_cannot_reuse_old_acceptance(case):
+    repo, init, accept = case
+    git(repo, "branch", "baseline")
+    (repo / "file.py").write_text("value = 2\n")
+    git(repo, "commit", "-qam", "next")
+    prior = init(mode="base", base="baseline")
+    result_path = prior.parent / "review-result.json"
+    result = json.loads(result_path.read_text())
+    result["mode"] = "base"
+    result_path.write_text(json.dumps(result))
+    assert accept(prior).returncode == 0
+    git(repo, "branch", "-f", "baseline", "HEAD")
+    current = init(mode="base", base="baseline")
+    assert json.loads(prior.read_text())["snapshotId"] == json.loads(current.read_text())["snapshotId"]
+    assert check(current, prior).returncode != 0
+
+
 def test_accepted_prior_run_is_reused_only_for_the_same_input_and_rubric(case, tmp_path):
     repo, init, accept = case
     prior = init()

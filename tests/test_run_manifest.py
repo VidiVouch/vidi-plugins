@@ -98,6 +98,99 @@ def overwrite(path, value):
     path.write_bytes(manifest_api.encoded(value) + b"\n")
 
 
+@pytest.mark.parametrize("mode", ["base", "range", "commit"])
+def test_symbolic_diff_endpoints_are_frozen_and_ref_moves_change_request(case, mode):
+    initial = git(case.repo, "rev-parse", "HEAD").stdout.decode().strip()
+    git(case.repo, "branch", "baseline", initial)
+    (case.repo / "tracked.txt").write_text("next content\n")
+    git(case.repo, "commit", "-qam", "next")
+    tip = git(case.repo, "rev-parse", "HEAD").stdout.decode().strip()
+    target = (
+        {"base": "baseline"}
+        if mode == "base"
+        else ({"rangeA": "baseline", "rangeB": "HEAD"} if mode == "range" else {"sha": "baseline"})
+    )
+    case.args.write_text(json.dumps({**case.original, "mode": mode, **target}))
+    run = initialize(case)
+    bound = json.loads(Path(run["argsFile"]).read_text())
+    assert bound.get("base", bound.get("rangeA", bound.get("sha"))) == initial
+    if mode == "range":
+        assert bound["rangeB"] == tip and bound["rangeBIsHead"] is True
+    git(case.repo, "branch", "-f", "baseline", tip)
+    assert verify(run)["valid"]  # The dispatched target stays pinned, not silently re-resolved.
+    assert json.loads(Path(run["argsFile"]).read_text()) == bound
+    second = initialize(case)
+    assert second["rubricId"] != run["rubricId"]
+
+
+def test_base_freezes_merge_base_not_diverged_branch_tip(case):
+    ancestor = git(case.repo, "rev-parse", "HEAD").stdout.decode().strip()
+    git(case.repo, "checkout", "-qb", "baseline")
+    (case.repo / "base-only.txt").write_text("baseline\n")
+    git(case.repo, "add", ".")
+    git(case.repo, "commit", "-qm", "base side")
+    base = git(case.repo, "rev-parse", "HEAD").stdout.decode().strip()
+    git(case.repo, "checkout", "--detach", ancestor)
+    (case.repo / "tracked.txt").write_text("review side\n")
+    git(case.repo, "commit", "-qam", "review side")
+    case.args.write_text(json.dumps({**case.original, "mode": "base", "base": "baseline"}))
+    run = initialize(case)
+    target = load_manifest(run)["diffTarget"]
+    assert target["base"] == base and target["lower"] == ancestor
+    assert target["semantics"] == "merge-base"
+    assert json.loads(Path(run["argsFile"]).read_text())["base"] == ancestor
+    assert verify(run)["valid"]
+
+
+def test_fresh_repair_manifest_covers_tracked_and_new_files(case):
+    from test_deep_review import workflow
+
+    endpoint = git(case.repo, "rev-parse", "HEAD").stdout.decode().strip()
+    (case.repo / "tracked.txt").write_text("repaired\n")
+    (case.repo / "regression.txt").write_text("new repair regression\n")
+    case.args.write_text(
+        json.dumps({**case.original, "mode": "commit", "sha": endpoint, "repairOverlay": True, "fix": False})
+    )
+    run = initialize(case)
+    bound = json.loads(Path(run["argsFile"]).read_text())
+    state = load_manifest(run)["snapshot"]
+    assert {"tracked.txt", "regression.txt"} <= {f["path"] for f in state["files"]}
+    assert b"repaired" in git(case.repo, "diff", "HEAD").stdout
+    assert b"regression.txt" in git(case.repo, "ls-files", "--others", "--exclude-standard").stdout
+    data = workflow(bound)
+    reviews = [call for call in data["calls"] if call["opts"]["phase"] == "Review"]
+    assert reviews
+    for call in reviews:
+        assert f"--commit {endpoint}" in call["prompt"]
+        assert "Repair round 1" in call["prompt"]
+        assert "git diff HEAD and untracked files" in call["prompt"]
+
+
+@pytest.mark.parametrize("mutation", ["missing", "symbolic", "semantics"])
+def test_frozen_target_validation_rejects_incomplete_or_mutable_endpoints(case, mutation):
+    run = initialize(case)
+    target = load_manifest(run)["diffTarget"]
+    head = target["upper"]
+    if mutation == "missing":
+        target.pop("upper")
+    elif mutation == "symbolic":
+        target["upper"] = "HEAD"
+    else:
+        target["semantics"] = "three-dot"
+    with pytest.raises(manifest_api.ManifestError, match="frozen diff"):
+        manifest_api.validate_target(case.repo, case.original, target, head)
+
+
+def test_repair_overlay_is_explicit_and_bound_to_request(case):
+    clean = initialize(case)
+    case.args.write_text(json.dumps({**case.original, "repairOverlay": True}))
+    repaired = initialize(case)
+    assert repaired["rubricId"] != clean["rubricId"]
+    assert json.loads(Path(repaired["argsFile"]).read_text())["repairOverlay"] is True
+    case.args.write_text(json.dumps({**case.original, "repairOverlay": "yes"}))
+    assert "repairOverlay" in initialize(case, success=False)
+
+
 def test_unchanged_run_and_public_api(case):
     run = initialize(case)
     assert set(run) == {"runId", "snapshotId", "rubricId", "manifestPath", "argsFile"}

@@ -108,6 +108,7 @@ def validate_args(args, repo):
     require("run" not in args, "original args must not contain run metadata")
     require(absolute(args.get("repoRoot")) == repo, "args repoRoot does not match repository")
     require(isinstance(args.get("mode"), str) and args["mode"] in MODES, "invalid review mode")
+    require(type(args.get("repairOverlay", False)) is bool, "repairOverlay must be a boolean")
     boss = args.get("boss", [])
     require(isinstance(boss, list) and all(isinstance(m, str) for m in boss), "boss must be a list of model ids")
     # One boss at most. The retired two-model form (one boss per domain, merged by the label the bosses
@@ -164,6 +165,7 @@ def rubric(manifest):
     args = {key: value for key, value in manifest["originalArgs"].items() if key not in PATH_ONLY}
     return {
         "args": args,
+        "diffTarget": manifest["diffTarget"],
         "workflow": manifest["workflow"]["sha256"],
         "contracts": sorted(contract["sha256"] for contract in manifest["contracts"]),
     }
@@ -214,6 +216,68 @@ def git(repo, *args):
     )
     require(result.returncode == 0, "cannot read Git repository metadata")
     return result.stdout
+
+
+def commit_id(repo, value):
+    require(isinstance(value, str) and value and not value.startswith("-"), "invalid diff endpoint")
+    return git(repo, "rev-parse", "--verify", "--end-of-options", value + "^{commit}").decode().strip()
+
+
+def diff_target(repo, args, head):
+    """Resolve symbolic endpoints once. Later verification/retry uses only these object IDs."""
+    mode = args["mode"]
+    if mode == "base":
+        base = commit_id(repo, args.get("base"))
+        lower = git(repo, "merge-base", base, head).decode().strip()
+        return {"mode": mode, "base": base, "lower": lower, "upper": head, "semantics": "merge-base"}
+    if mode == "range":
+        return {
+            "mode": mode,
+            "lower": commit_id(repo, args.get("rangeA")),
+            "upper": commit_id(repo, args.get("rangeB")),
+            "semantics": "two-dot",
+        }
+    if mode == "commit":
+        upper = commit_id(repo, args.get("sha"))
+        parents = git(repo, "rev-list", "--parents", "-n", "1", upper).decode().split()[1:]
+        return {"mode": mode, "upper": upper, "parents": parents, "semantics": "commit-show"}
+    return {"mode": mode, "upper": head, "semantics": "working-tree"}
+
+
+def dispatch_args(args, target, head):
+    """Keep requested scope, replacing only mutable refs with the frozen dispatch endpoints."""
+    bound = dict(args)
+    if target["mode"] == "base":
+        bound["base"] = target["lower"]
+    elif target["mode"] == "range":
+        bound.update(rangeA=target["lower"], rangeB=target["upper"], rangeBIsHead=target["upper"] == head)
+    elif target["mode"] == "commit":
+        bound["sha"] = target["upper"]
+    return bound
+
+
+def validate_target(repo, args, target, head):
+    require(isinstance(target, dict) and target.get("mode") == args["mode"], "invalid frozen diff target")
+    endpoints = {
+        "base": {"base", "lower", "upper"},
+        "range": {"lower", "upper"},
+        "commit": {"upper"},
+        "uncommitted": {"upper"},
+    }[args["mode"]]
+    keys = endpoints | {"mode", "semantics"} | ({"parents"} if args["mode"] == "commit" else set())
+    require(set(target) == keys, "invalid frozen diff target fields")
+    require(
+        all(
+            isinstance(target[key], str) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", target[key])
+            for key in endpoints
+        ),
+        "frozen diff endpoints must be full object IDs",
+    )
+    pinned = dispatch_args(args, target, head)
+    if args["mode"] == "base":
+        pinned["base"] = target["base"]
+    expected = diff_target(repo, pinned, head)
+    require(expected == target, "frozen diff target mismatch")
 
 
 def exclusions(values):
@@ -376,7 +440,7 @@ def write_exclusive(path, value):
         temporary.unlink(missing_ok=True)
 
 
-def init(options, attempt=None):
+def init(options, attempt=None, frozen_target=None):
     """Freeze one run. `attempt` is only passed by run_attempt.py retry, after the prior run is terminal."""
     repo = absolute(options.repo_root)
     artifact_dir = absolute(options.artifact_dir)
@@ -389,11 +453,13 @@ def init(options, attempt=None):
     contracts = [reference(absolute(path, resolve=False), "contract") for path in options.contract]
     excluded = exclusions(options.exclude_untracked)
     state = snapshot(repo, excluded)
+    target = frozen_target if frozen_target is not None else diff_target(repo, args, state["head"])
+    validate_target(repo, args, target, state["head"])
     snapshot_id = identity(state)
     run_id = str(uuid.uuid4())
     paths = outputs(artifact_dir, run_id)
     run = {"id": run_id, "snapshotId": snapshot_id, "manifestPath": paths["manifestPath"]}
-    generated = {**args, "run": run}
+    generated = {**dispatch_args(args, target, state["head"]), "run": run}
     manifest = {
         "version": 3,
         "runId": run_id,
@@ -402,6 +468,7 @@ def init(options, attempt=None):
         "unit": unit_of(options.task_id, options.attempt),
         "attempt": attempt or attempt_of(1),
         "originalArgs": args,
+        "diffTarget": target,
         "sourceArgs": {"path": str(source), "sha256": digest(args_data)},
         "workflow": workflow,
         "contracts": contracts,
@@ -452,6 +519,7 @@ def _verify_manifest(path):
         "unit",
         "attempt",
         "originalArgs",
+        "diffTarget",
         "sourceArgs",
         "workflow",
         "contracts",
@@ -508,8 +576,9 @@ def _verify_manifest(path):
     require(identity(rubric(manifest)) == manifest["rubricId"], "rubric identity mismatch")
     args_data = read_bytes(Path(paths["argsFile"]), "generated args")
     require(digest(args_data) == manifest["argsSha256"], "generated args digest mismatch")
+    validate_target(repo, manifest["originalArgs"], manifest["diffTarget"], manifest["snapshot"]["head"])
     expected = {
-        **manifest["originalArgs"],
+        **dispatch_args(manifest["originalArgs"], manifest["diffTarget"], manifest["snapshot"]["head"]),
         "run": {"id": run_id, "snapshotId": manifest["snapshotId"], "manifestPath": str(path)},
     }
     require(parse_json(args_data, "generated args") == expected, "generated args mismatch")

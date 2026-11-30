@@ -7,7 +7,8 @@ import re
 import sys
 from pathlib import Path
 
-from run_manifest import ManifestError, absolute, reject_secrets
+from run_manifest import ManifestError, absolute, identity, reject_secrets
+from run_manifest import snapshot as tree_snapshot
 
 SCHEMA = Path(__file__).resolve().parent.parent / "judging-output.schema.json"
 KEYS = ("input", "findings", "limits", "summary")
@@ -107,7 +108,7 @@ def check_finding(finding, root):
         f"each finding needs exactly these keys: {', '.join(FINDING_KEYS)}",
     )
     require(
-        ID.fullmatch(str(finding["id"])),
+        isinstance(finding["id"], str) and ID.fullmatch(finding["id"]),
         "finding id must be 1 to 64 characters of letters, digits, '.', '_', ':' or '-'",
     )
     label = f"finding {finding['id']}"
@@ -149,7 +150,7 @@ def check_candidates(findings, candidates):
     expected = {}
     for candidate in candidates:
         require(
-            ID.fullmatch(str(candidate.get("id"))) and candidate["id"] not in expected,
+            isinstance(candidate.get("id"), str) and ID.fullmatch(candidate["id"]) and candidate["id"] not in expected,
             "each candidate needs a unique id",
         )
         expected[candidate["id"]] = candidate
@@ -182,7 +183,7 @@ def check(result, *, candidates=None, snapshot=None, repo=None):
     given = result["input"]
     require(isinstance(given, dict) and set(given) == set(INPUT_KEYS), f"input needs exactly {', '.join(INPUT_KEYS)}")
     require(
-        SNAPSHOT.fullmatch(str(given["snapshotId"])),
+        isinstance(given["snapshotId"], str) and SNAPSHOT.fullmatch(given["snapshotId"]),
         "input snapshotId must be the 64-hex snapshot id the judge was given",
     )
     require(
@@ -216,6 +217,134 @@ def load(path, label):
         raise JudgingError(f"cannot read {label} JSON") from exc
 
 
+def round_context(manifest_path, round_no):
+    require(type(round_no) is int and round_no >= 1, "round must be a positive integer")
+    path = Path(manifest_path).resolve()
+    manifest = load(path, "manifest")
+    return path.parent, manifest, absolute(manifest["originalArgs"]["repoRoot"])
+
+
+def publish(path, report):
+    # Exclusive atomic publication; no model edits these receipts.
+    from run_manifest import write_exclusive
+
+    write_exclusive(path, report)
+    return report
+
+
+def freeze_round(manifest_path, round_no):
+    """Fingerprint the actual round tree before any judge or fixer can run."""
+    directory, manifest, root = round_context(manifest_path, round_no)
+    state = tree_snapshot(root, manifest["snapshot"]["excludeUntracked"])
+    require(state == tree_snapshot(root, state["excludeUntracked"]), "round input changed while freezing")
+    frozen = publish(
+        directory / f"judge-round-{round_no}-input.json",
+        {
+            "runId": manifest["runId"],
+            "round": round_no,
+            "manifestId": identity(manifest),
+            "treeId": identity(state),
+            "tree": state,
+        },
+    )
+    return {key: value for key, value in frozen.items() if key != "tree"}
+
+
+def check_round(manifest_path, round_no, packet, stage):
+    """Validate before mutation, bracketed by checks against the pre-judge tree fingerprint."""
+    require(stage in ("initial", "replacement"), "invalid validation stage")
+    directory, manifest, root = round_context(manifest_path, round_no)
+    frozen = load(directory / f"judge-round-{round_no}-input.json", "round input")
+    require(frozen["manifestId"] == identity(manifest), "round manifest changed")
+
+    def unchanged():
+        require(
+            tree_snapshot(root, frozen["tree"]["excludeUntracked"]) == frozen["tree"],
+            "round input changed before citation validation",
+        )
+
+    unchanged()
+    require(isinstance(packet, dict) and set(packet) == {"candidates", "results"}, "invalid round packet")
+    require(isinstance(packet["results"], dict), "invalid round results")
+    errors = {}
+    for key, slot in packet["results"].items():
+        try:
+            require(isinstance(slot, dict), "invalid judge slot")
+            result = slot.get("result")
+            check(result, candidates=packet["candidates"], snapshot=manifest["snapshotId"], repo=str(root))
+            require(result["input"]["round"] == round_no, "wrong round")
+            files = {item["path"] for item in frozen["tree"]["files"] if item["kind"] == "file"}
+            for finding in result["findings"]:
+                for evidence in finding["evidence"]:
+                    if evidence["kind"] == "code":
+                        ref = CODE_REF.fullmatch(evidence["ref"])
+                        require(str(Path(ref["path"])) in files, "code citation is outside the frozen round input")
+            errors[key] = ""
+        except (JudgingError, ManifestError) as exc:
+            errors[key] = str(exc)
+    unchanged()
+    return publish(
+        directory / f"judge-round-{round_no}-{stage}.json",
+        {
+            "runId": manifest["runId"],
+            "round": round_no,
+            "stage": stage,
+            "treeId": frozen["treeId"],
+            "packet": packet,
+            "errors": errors,
+        },
+    )
+
+
+def check_round_file(manifest_path, round_no, packet_file, stage):
+    """Read only the declared stage artifact; packet bytes never travel in a shell argument."""
+    require(stage in ("initial", "replacement"), "invalid validation stage")
+    directory, _, _ = round_context(manifest_path, round_no)
+    path = Path(packet_file)
+    expected = directory / f"judge-round-{round_no}-{stage}-packet.json"
+    require(path == expected and not path.is_symlink(), "packet file must be the declared round-stage artifact")
+    return check_round(manifest_path, round_no, load(path, "round packet"), stage)
+
+
+def verify_round(manifest_path, record, *, allowed_missing=()):
+    """Check standing judgments against durable pre-mutation receipts, not today's tree.
+
+    Superseded attempts remain diagnostics. They need not pass citation or schema validation.
+    """
+    directory, manifest, _ = round_context(manifest_path, record["round"])
+    round_no = record["round"]
+    frozen = load(directory / f"judge-round-{round_no}-input.json", "round input")
+    require(
+        record.get("input") == {key: value for key, value in frozen.items() if key != "tree"}
+        and frozen["manifestId"] == identity(manifest),
+        "round input receipt mismatch",
+    )
+    require(frozen["treeId"] == identity(frozen["tree"]), "round input fingerprint mismatch")
+    receipts = record.get("validation")
+    require(isinstance(receipts, list) and receipts, "standing judge validation receipts missing")
+    validated = {}
+    for receipt in receipts:
+        require(
+            isinstance(receipt, dict) and receipt.get("stage") in ("initial", "replacement"),
+            "invalid validation receipt",
+        )
+        saved = load(directory / f"judge-round-{round_no}-{receipt['stage']}.json", "citation validation")
+        require(
+            receipt == saved and saved["treeId"] == frozen["treeId"] and saved["runId"] == manifest["runId"],
+            "citation validation receipt mismatch",
+        )
+        require(saved["packet"]["candidates"] == record["candidates"], "citation validation candidates mismatch")
+        for key, slot in saved["packet"]["results"].items():
+            validated[key] = (slot, saved["errors"][key])
+    for key, slot in record["results"].items():
+        if key in allowed_missing and slot.get("error"):
+            continue
+        require(
+            key in validated and validated[key] == (slot, "") and not slot.get("error"),
+            f"standing judge {key} has no successful pre-mutation validation",
+        )
+
+
 def run(options):
     result = load(options.result, "judging result")
     candidates = load(options.candidates, "candidates") if options.candidates else None
@@ -236,10 +365,22 @@ def main(argv=None):
     )
     verify.add_argument("--snapshot", help="the 64-hex snapshot id the judge was given; the result must name it")
     verify.add_argument("--repo", help="the judged tree; code evidence must cite files and lines that exist in it")
+    for name in ("freeze-round", "check-round"):
+        command = commands.add_parser(name)
+        command.add_argument("--manifest", required=True)
+        command.add_argument("--round", required=True, type=int)
+        if name == "check-round":
+            command.add_argument("--packet-file", required=True, help="declared round-stage JSON packet artifact")
+            command.add_argument("--stage", required=True, choices=("initial", "replacement"))
     options = parser.parse_args(argv)
     try:
-        result = run(options)
-    except (JudgingError, ManifestError) as exc:
+        if options.command == "freeze-round":
+            result = freeze_round(options.manifest, options.round)
+        elif options.command == "check-round":
+            result = check_round_file(options.manifest, options.round, options.packet_file, options.stage)
+        else:
+            result = run(options)
+    except (JudgingError, ManifestError, OSError, ValueError) as exc:
         print(f"judging: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=1, sort_keys=True))

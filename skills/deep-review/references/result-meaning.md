@@ -47,7 +47,16 @@ request fare better next time.
   new request: initialize a fresh manifest with `run_manifest.py init`. A retry
   is refused because it would review inputs that no longer exist, and a
   restructured script is never promised to replay anything.
-- `modified`: `fixed` or `requiresPostFixReview` is true. Keep the patch at
+- `repair-drift-unknown`: the run reports `fixed` or `requiresPostFixReview`
+  and the repository snapshot changed. The current result does not independently
+  identify the fixer's exact edits, so ordinary repairs and mixed/unexplained
+  drift cannot be distinguished safely. `treeDrift` remains visible and
+  `fixState` retains both flags and `patchPreserved`. Preserve the patch before
+  teardown, inspect all changes, then initialize a fresh manifest and perform a
+  read-only post-fix review. This is never acceptance or a retry. A changed
+  workflow, contract or arguments remains `stale` even when repairs are reported.
+- `modified`: `fixed` or `requiresPostFixReview` is true without detected input
+  drift. Keep the patch at
   `patchPath`, create a manifest for the resulting tree and run one fresh
   read-only review (run-lifecycle.md). A retry would repeat the fixer's side
   effects against a tree that already carries them. When no patch is at
@@ -111,9 +120,35 @@ replay is still pending-external-verification.
 
 A retry of an attempt that already has a replacement is refused, because
 retrying attempt 1 twice would give two attempt 2 runs and the bound would
-count neither. When the bound is reached the message says so; a further attempt
+count neither. Before calling `init`, retry exclusively creates and fsyncs a
+per-parent `retry-claim-<digest>.json` beside the run directories, then fsyncs
+its directory. Concurrent callers cannot both create a replacement. The original
+run directory is unchanged. `retryClaim` names this durable claim in classify.
+A claim or an existing replacement sets `retryable: false` and an explicit
+`retryHold`, independently of the original result category (which can still be
+`transient`). With no intact child manifest, its state is
+`publication-uncertain`: inspect the claim and sibling artifacts and establish
+whether publication is still active before choosing recovery. Empty or partial
+claims and malformed child manifests do not authorize retry. With an intact
+child it is `replacement-present`: inspect and classify that child, not the
+parent. Neither state automatically starts a fresh series, clears a claim or
+assumes a child was accepted. `run_status.py` exposes the same hold at stage
+`retry reconciliation`, with no executable recovery command, including when the
+parent has no result and would otherwise suggest resume or abandon.
+Claims are never removed, including after a crash or failed publication: even an
+empty claim blocks another retry. Inspect the claim and sibling manifests before
+an explicit decision to initialize a fresh series; no stale-lock auto-recovery
+silently spends the same parent twice. Retry also preserves the parent's pinned
+`diffTarget`, rather than resolving its symbolic endpoints again. When the bound is reached the message says so; a further attempt
 is an operator decision made with a fresh manifest, which starts a new series at
 attempt 1 and leaves the old series' artifacts as evidence.
+
+Manual work-ledger marks are scoped to the latest attempt number (zero before
+any unit starts). A later replacement supersedes failed, blocked-dependency,
+not-started or pre-recorded marks without deleting their evidence. In contrast,
+any recorded `blocked-approval` hand-back keeps the task `awaiting-approval` and
+retains its gated actions even if a later verifier accepts a replacement. No
+worker result or transient manual mark authorizes releasing that durable hold.
 
 ## What finalize checks beyond shape
 
@@ -172,11 +207,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/deep-review/scripts/run_status.py" status 
   and the current findings as `openFindings`. A zero-agent return, a host
   notification or a result that calls itself accepted never changes this field.
 - `recovery`: the classify category, `terminal`, `retryable`, `treeDrift`,
-  `replacedBy`, the artifacts preserved under the declared outputs, and
+  `fixState`, `retryClaim`, `replacedBy`, the preserved artifacts, and
   `blocking`: the precise stage the run is stuck at (`result`, `execution`,
-  `dispatch`, `coverage`, `adjudication`, `gate`, `finalize`, `post-fix review`
-  or `inputs`), its reason, and the one command that moves it (resume, retry,
-  abandon, finalize or a fresh manifest). It is null once a decision exists.
+  `dispatch`, `coverage`, `adjudication`, `gate`, `finalize`, `post-fix review`,
+  `repair reconciliation` or `inputs`), its reason, and the command that moves it
+  (resume, retry, abandon, finalize or a fresh manifest). Repair reconciliation
+  has no automatic command: inspect repairs versus unrelated or mixed drift
+  first. `blocking` is null once a decision exists.
 - `history`: every attempt of this request, found by following `priorRunId`
   backwards and replacements forwards through the sibling manifests, each with
   its outcome (`missing`, `returned`, `replaced` with the recorded cause,

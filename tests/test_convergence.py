@@ -256,9 +256,7 @@ def test_a_modified_result_without_its_patch_names_the_gap(attempt_case):  # noq
     write_result(manifest, fixed=True, requiresPostFixReview=True)
     report = json.loads(classify(manifest).stdout)
     assert report["category"] == "modified" and not report["artifacts"]["patch"]
-    assert report["reasons"] == [
-        "no patch at patchPath; the fixes exist only in the worktree until Phase 3.5 captures them"
-    ]
+    assert report["reasons"] == ["no patch at patchPath; preserve the fixes before the worktree is torn down"]
     Path(json.loads(manifest.read_text())["outputs"]["patchPath"]).write_bytes(b"")
     report = json.loads(classify(manifest).stdout)
     assert report["category"] == "modified" and report["artifacts"]["patch"] and report["reasons"] == []

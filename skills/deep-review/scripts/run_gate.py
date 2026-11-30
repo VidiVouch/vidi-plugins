@@ -11,7 +11,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from owned_processes import register
+from judging import JudgingError, verify_round
+from owned_processes import register, stop_entry
 from run_manifest import ManifestError, verify_manifest
 
 
@@ -64,36 +65,33 @@ def gate_config(manifest):
     return commands, timeout
 
 
-def stop_group(process):
-    # Defer repeated cancellation until the owned group has been killed and reaped.
+def stop_group(process, entry):
+    # Defer repeated cancellation until ownership-checked cleanup and reaping finish.
     previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT})
     try:
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
+        if entry is None:
+            raise ManifestError("Gate process ownership was not recorded; cleanup is unverified")
+        result = stop_entry(entry)
+        if result["outcome"] not in {"stopped", "gone"}:
+            raise ManifestError(f"Gate process cleanup is {result['outcome']}; no acceptance")
         try:
             process.wait(timeout=1)
-        except subprocess.TimeoutExpired:
-            pass
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        process.wait()
+        except subprocess.TimeoutExpired as exc:
+            raise ManifestError("Gate process could not be reaped; no acceptance") from exc
+        return result
     finally:
         signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
 
 
 def run_gate(manifest_path, registry=None):
-    """Run the registered checks. With a registry, each child is recorded for the unit's cleanup barrier
-    (owned_processes.py) before it is waited on, so a child a hard-killed gate left behind is still stopped."""
+    """Run checks with recorded process ownership and fail-closed group cleanup."""
     if os.name != "posix":
         raise ManifestError("Gate process-group cleanup currently requires a POSIX host")
     manifest_path = Path(manifest_path).resolve()
     manifest = verify_manifest(manifest_path)
     commands, timeout = gate_config(manifest)
     directory = manifest_path.parent
+    registry = Path(registry).resolve() if registry else directory / "gate-processes.json"
     output = directory / "gate-result.json"
     if output.exists():
         raise ManifestError("Gate result already exists; inspect it or initialize a fresh attempt")
@@ -107,7 +105,7 @@ def run_gate(manifest_path, registry=None):
         "status": "failed",
         # Who ran the checks: this host process, never the agent that carried the report into the controller.
         "executor": {"helper": "run_gate.py", "pid": os.getpid()},
-        "registry": str(Path(registry).resolve()) if registry else None,
+        "registry": str(registry),
         "checks": [],
     }
     previous_handler = signal.signal(signal.SIGTERM, interrupt)
@@ -129,8 +127,7 @@ def run_gate(manifest_path, registry=None):
                     command, cwd=manifest["repoRoot"], stdout=out, stderr=err, start_new_session=True
                 )
                 try:
-                    if registry:
-                        check["process"] = register(registry, process.pid)
+                    check["process"] = register(registry, process.pid)
                     check["exitCode"] = process.wait(timeout=timeout)
                     check["status"] = "passed" if check["exitCode"] == 0 else "failed"
                 except subprocess.TimeoutExpired:
@@ -139,7 +136,12 @@ def run_gate(manifest_path, registry=None):
                     check["status"] = "cancelled"
                     raise
                 finally:
-                    stop_group(process)
+                    try:
+                        check["cleanup"] = stop_group(process, check.get("process"))
+                    except (OSError, ValueError) as exc:
+                        check["status"] = "failed"
+                        check["cleanupError"] = str(exc)
+                        raise
             check["stdoutSha256"] = digest(stdout)
             check["stderrSha256"] = digest(stderr)
             if check["status"] != "passed":
@@ -330,6 +332,31 @@ def validate_review(manifest, result):
         if d not in short
     ):
         raise ManifestError("Required review or gate failure cannot be accepted")
+    try:
+        records = result.get("judgeResults", [])
+        if not isinstance(records, list):
+            raise JudgingError("invalid judge round records")
+        rounds = [record["round"] for record in records]
+        if len(set(rounds)) != len(rounds):
+            raise JudgingError("duplicate judge round records")
+        if manifest["models"].get("judges"):
+            required_rounds = {
+                r["round"]
+                for r in result.get("reviewResults", [])
+                if isinstance(r.get("result"), dict) and r["result"].get("findings")
+            }
+            if not required_rounds <= set(rounds):
+                raise JudgingError("standing judge validation receipts missing for reviewed findings")
+        for record in records:
+            if set(record["results"]) != set(manifest["models"].get("judges", {})):
+                raise JudgingError("standing judge slots disagree with registered panel")
+            verify_round(
+                manifest["outputs"]["manifestPath"],
+                record,
+                allowed_missing=[d["key"].removeprefix("judge:") for d in short],
+            )
+    except (JudgingError, KeyError, TypeError, OSError) as exc:
+        raise ManifestError(f"Judging citation validation failed: {exc}") from exc
     if succeeded != set(successful):
         raise ManifestError("Successful reviewer list disagrees with coverage")
     findings = result.get("currentFindings")

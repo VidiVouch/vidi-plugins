@@ -406,6 +406,7 @@ REQUEST_ARGS = {
     repoRoot:  "<REVIEW_ROOT — frozen worktree from Phase 1.5; PROJ only under --in-place>",
     toolchain: "python" | "rust" | "none",    // injected
     fix:       <true unless --nofix or explicit --fix-strategy teams>,
+    repairOverlay: <true only for a fresh verification of uncommitted repairs; otherwise false>,
     maxRounds: <--max-rounds or 3>,
     boss:      <[--boss model] or []; one entry at most, more is refused; [] = inherit the session model; must be empty under --panel>,
     judges: REVIEWER_SETUP.judges,           // null without --panel; with it, the three judges' evidence, unchanged
@@ -423,7 +424,12 @@ REQUEST_ARGS = {
 
 Initialize/verify the manifest using the run-lifecycle reference. Save its argsFile
 path as RUN_ARGS_FILE and load that entire file as RUN_ARGS. Preserve the original
-frozenBaseTree when creating a post-fix verification request.
+frozenBaseTree when creating a post-fix verification request. Set repairOverlay:true
+in that new request: round one must inspect the pinned original target plus
+tracked repairs and new untracked files. Preserve the generated pinned endpoints
+from the previous argsFile, not the original symbolic refs. Keep the repaired
+review root; do not re-freeze a historical target and lose the repairs. Ordinary
+historical reviews leave repairOverlay:false, even if unrelated WIP exists.
 
 Unless `--force` was passed, ask the artifact directory for a prior acceptance of
 this exact input and rubric before dispatching:
@@ -491,20 +497,21 @@ incomplete, `reduced coverage:` means the other two judges ruled under the
 `--reduced-panel` authorization the request carried; report it as absent
 data in either case, never as a judge that ruled. The workflow checked shape,
 snapshot, ids, anchors and what each disposition must carry; it cannot read
-files. Before teardown, write each round's `candidates` and each non-null
-`result` (the replaced first instances too) to files in the run directory and
-run, per judge and round, with the worktree still present:
+files. The workflow dispatches the host `judging.py freeze-round` helper before
+judging, then `check-round` before any fixer may mutate the tree. The helper
+checks citations against that round's actual files and line ranges, refusing
+any drift from the frozen fingerprint before or after validation. It retains
+exclusive `judge-round-<n>-input.json` and validation receipts in the run directory;
+a matching snapshot string alone is not validation. Missing or failed host
+validation blocks fixing and acceptance.
 
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/deep-review/scripts/judging.py" check \
-  --result "$RUN_DIR/judge-<name>-round-<n>.json" \
-  --candidates "$RUN_DIR/candidates-round-<n>.json" \
-  --snapshot "<run.snapshotId>" --repo "$REVIEW_ROOT"
-```
-
-This confirms every code reference names a file and line range that exist in
-the judged tree. A result that fails is not evidence: report that judge as
-degraded, do not accept the run, and start a fresh attempt. To resume an interrupted Workflow, run `run_manifest.py resume --manifest
+Finalization verifies each standing result against those durable pre-mutation
+receipts, never against the final repaired tree: a successful fix may delete a
+cited line or file. Keep malformed superseded results under `replaced` as
+diagnostics, not acceptance-authoritative verdicts. The fresh standing
+replacement must pass validation; a slot that fails twice still blocks unless
+the recorded reduced-panel authorization permits that one missing judge.
+To resume an interrupted Workflow, run `run_manifest.py resume --manifest
 "$MANIFEST"` and pass its `args` with `resumeFromRunId`; it refuses a changed tree
 or missing arguments, which is what would otherwise yield an empty run. For a run
 that returned but did not complete, `run_attempt.py classify --manifest "$MANIFEST"`
@@ -517,8 +524,8 @@ says whether the failure was transient, blocked, stale or partial, and
 rather than a hand-written summary.
 
 Follow run-lifecycle.md before acceptance: incomplete stops progression; a run
-that changed code needs one fresh fix:false review with a new manifest for the
-resulting snapshot. The workflow's Conclude phase has already run `run_gate.py run`
+that changed code needs one fresh fix:false, repairOverlay:true review with a
+new manifest for the resulting snapshot and the same pinned diff endpoints. The workflow's Conclude phase has already run `run_gate.py run`
 through its gate-courier unit on the unchanged snapshot and recorded the report as
 `result.gate` (a failed or missing gate also sets `incomplete`); run run_gate.py
 finalize only, never `run` again. Only its acceptance.json accepted=true permits
@@ -683,8 +690,10 @@ review cannot start over a tree a teammate may still edit.
    phase before step 4 with `team_phase.py close --record "$TEAM_RECORD"`; it
    prints the teammates still standing and refuses until each has a recorded
    shutdown.
-4. When the team finishes, **re-run the workflow report-only** (`fix:false`) —
-   fresh freeze so the re-review sees the fixed tree — to confirm the fixes
+4. When the team finishes, **re-run the workflow report-only**
+   (`fix:false`, `repairOverlay:true`) with the same pinned endpoints. Freeze the
+   repaired tree including tracked and untracked repairs, not just the historical
+   commit/range target, so the re-review sees the fixed tree and confirms the fixes
    resolved the findings and introduced nothing new; loop up to `--max-rounds`
    while actionable findings remain.
 5. No `.fixes.patch` here — edits are already in the live tree. Say plainly in

@@ -402,11 +402,139 @@ def test_a_changed_rubric_or_request_cannot_silently_continue_the_series(case, m
     assert "already has a replacement" in retry(first).stderr
 
 
+def test_concurrent_retries_claim_parent_before_init(case, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    import run_attempt
+
+    _, init, _, _ = case
+    first = init()
+    write_result(first, incomplete=True, degraded=[{"reason": "quota"}])
+    before = tree_digest(first.parent)
+    barrier = Barrier(2)
+    real = run_attempt.classify
+
+    def together(path):
+        report = real(path)
+        barrier.wait(timeout=10)
+        return report
+
+    monkeypatch.setattr(run_attempt, "classify", together)
+
+    def attempt():
+        try:
+            return run_attempt.retry(first)
+        except run_attempt.ManifestError as exc:
+            return str(exc)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: attempt(), range(2)))
+    assert sum(isinstance(o, dict) for o in outcomes) == 1, outcomes
+    assert "claim" in next(o for o in outcomes if isinstance(o, str))
+    assert tree_digest(first.parent) == before
+
+
+def test_failed_retry_publication_leaves_durable_claim(case, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    import run_attempt
+
+    _, init, _, _ = case
+    first = init()
+    write_result(first, incomplete=True, degraded=[{"reason": "quota"}])
+    before = tree_digest(first.parent)
+
+    def crash(*args, **kwargs):
+        raise RuntimeError("simulated crash after claim")
+
+    monkeypatch.setattr(run_attempt, "init", crash)
+    with pytest.raises(RuntimeError, match="simulated crash"):
+        run_attempt.retry(first)
+    with pytest.raises(run_attempt.ManifestError, match="claim"):
+        run_attempt.retry(first)
+    assert tree_digest(first.parent) == before
+    assert json.loads(classify(first).stdout)["retryClaim"] is not None
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+def test_repair_drift_preserves_fix_state_without_claiming_changes_are_expected(case, mixed):
+    repo, init, finalize, _ = case
+    first = init(fix=True)
+    write_result(first, fixed=True, requiresPostFixReview=True)
+    (repo / "file.py").write_text("value = 2\n")
+    if mixed:
+        (repo / "unrelated.py").write_text("external = True\n")
+    report = json.loads(classify(first).stdout)
+    assert report["category"] == "repair-drift-unknown"
+    assert report["treeDrift"] and not report["retryable"]
+    assert report["fixState"] == {"fixed": True, "requiresPostFixReview": True, "patchPreserved": False}
+    assert "preserve" in report["next"] and "unexplained" in report["next"]
+    assert finalize(first).returncode != 0
+    assert retry(first).returncode == 2
+
+
+def test_repair_does_not_hide_contract_drift_and_retains_patch_state(case):
+    repo, init, _, contract = case
+    first = init(fix=True)
+    write_result(first, fixed=True, requiresPostFixReview=True)
+    (repo / "file.py").write_text("value = 2\n")
+    Path(manifest_of(first)["outputs"]["patchPath"]).write_text("fixture patch\n")
+    report = json.loads(classify(first).stdout)
+    assert report["category"] == "repair-drift-unknown"
+    assert report["fixState"]["patchPreserved"] is True
+    contract.write_text("changed contract\n")
+    report = json.loads(classify(first).stdout)
+    assert report["category"] == "stale"
+    assert "contract changed" in report["treeDrift"]
+    assert report["fixState"]["fixed"] is True
+
+
+def test_an_empty_crash_claim_is_not_automatically_released(case, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    import run_attempt
+
+    _, init, _, _ = case
+    first = init()
+    write_result(first, incomplete=True, degraded=[{"reason": "quota"}])
+    claim = run_attempt.retry_claim_path(manifest_of(first))
+    claim.touch()
+    assert "claim already exists" in retry(first).stderr
+    assert claim.read_bytes() == b""
+
+
+@pytest.mark.parametrize("mode", ["base", "range", "commit"])
+def test_retry_keeps_pinned_diff_target_when_shared_ref_moves(case, mode):
+    repo, init, _, _ = case
+    git(repo, "branch", "baseline")
+    (repo / "file.py").write_text("value = 2\n")
+    git(repo, "commit", "-qam", "next")
+    target = (
+        {"base": "baseline"}
+        if mode == "base"
+        else ({"rangeA": "baseline", "rangeB": "HEAD"} if mode == "range" else {"sha": "baseline"})
+    )
+    first = init(mode=mode, **target)
+    original = manifest_of(first)
+    write_result(first, incomplete=True, degraded=[{"reason": "quota"}])
+    git(repo, "branch", "-f", "baseline", "HEAD")
+    retried = retry(first)
+    assert retried.returncode == 0, retried.stderr
+    replacement = manifest_of(json.loads(retried.stdout)["manifestPath"])
+    assert replacement["diffTarget"] == original["diffTarget"]
+    assert replacement["rubricId"] == original["rubricId"]
+    assert replacement["snapshotId"] == original["snapshotId"]
+    args = json.loads(Path(replacement["outputs"]["argsFile"]).read_text())
+    original_args = json.loads(Path(original["outputs"]["argsFile"]).read_text())
+    for key in target:
+        assert args[key] == original_args[key]
+
+
 def test_helper_reads_artifacts_and_never_wakes_an_agent():
     source = (SCRIPTS / "run_attempt.py").read_text()
     imports = set(re.findall(r"^(?:from (\S+) import|import (\S+))", source, flags=re.M))
     modules = {a or b for a, b in imports}
-    assert modules == {"argparse", "json", "re", "sys", "pathlib", "types", "run_gate", "run_manifest"}
+    assert modules == {"argparse", "json", "os", "re", "sys", "pathlib", "types", "run_gate", "run_manifest"}
     # It names run_manifest.py resume as a next step for a missing result; it never performs one.
     for word in ("resumeFromRunId", "resume(", "agent(", "subprocess", "requests", "urllib"):
         assert word not in source, word

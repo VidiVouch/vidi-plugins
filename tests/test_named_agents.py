@@ -2,6 +2,8 @@
 that overrides every definition's model (CLAUDE_CODE_SUBAGENT_MODEL_FORCE) stops the run before any
 dispatch instead of being applied silently. Offline; never calls a model."""
 
+import json
+import re
 from unittest.mock import Mock
 
 import pytest
@@ -91,6 +93,45 @@ def test_a_typed_dispatch_with_a_model_override_stops_the_run(tmp_path):
     assert any(d["label"].startswith("fix:") and d["state"] == "cancelled" for d in result["admission"]["dispatches"])
     # `fixed` stays true by design (a dispatched fixer may have edited); the record says the fixer never returned.
     assert any(d["key"] == "fix#1" and "fixer failed" in d["reason"] for d in result["degraded"])
+
+
+@pytest.mark.parametrize("collisions", [False, True])
+def test_packaged_namespace_resolves_fixer_and_courier_despite_unrelated_bare_definitions(collisions):
+    from test_deep_review import COURIER, GATE, GATE_PACKET
+
+    namespace = json.loads((REPO / ".claude-plugin/plugin.json").read_text())["name"]
+    registry = {}
+    for path in (REPO / "agents").glob("*.md"):
+        text = path.read_text()
+        name = re.search(r"^name: (.+)$", text, re.M)[1]
+        model = re.search(r"^model: (.+)$", text, re.M)[1]
+        registry[f"{namespace}:{name}"] = {"path": str(path), "model": model}
+    if collisions:
+        registry.update(
+            {name: {"path": f"/unrelated/{name}.md", "model": "wrong-model"} for name in ("fixer", "gate-courier")}
+        )
+    fixed = workflow(
+        {"reviewers": {"grok": direct()}, "fix": True}, {"grok#1": {**CLEAN, "findings": [FINDING]}}, registry=registry
+    )
+    gated = workflow({"gate": GATE}, {COURIER: GATE_PACKET}, registry=registry)
+    for data, name in ((fixed, "fixer"), (gated, "gate-courier")):
+        call = next(c for c in data["calls"] if c["opts"].get("agentType") == f"{namespace}:{name}")
+        assert call["definition"] == registry[f"{namespace}:{name}"]
+        assert "model" not in call["opts"]
+        assert not data["result"]["incomplete"]
+    assert gated["result"]["gate"]["courier"]["agentType"] == f"{namespace}:gate-courier"
+
+
+def test_packet_courier_declares_write_without_changing_model_or_bash_scope():
+    text = (REPO / "agents/gate-courier.md").read_text()
+    tools = re.search(r"^tools: (.+)$", text, re.M)[1]
+    assert set(tools.split(", ")) == {"Bash(python3 *)", "Write"}
+    assert re.search(r"^model: (.+)$", text, re.M)[1] == "sonnet"
+    contract = " ".join(text.split())
+    assert "instruction contract, not an enforced filesystem sandbox" in contract
+    assert "For `run_gate.py run` and `freeze-round`, do not use Write" in contract
+    assert "Do not choose another path or overwrite an existing file" in contract
+    assert "Do not modify project or configuration files" in contract
 
 
 @pytest.mark.parametrize("name", CALLERS)

@@ -32,6 +32,72 @@ def read(manifest, *flags):
     return json.loads(produced.stdout)
 
 
+def test_retry_claim_holds_recovery_before_and_after_child_publication(review_run, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    import run_attempt
+
+    _, init, _, _ = review_run
+    first = init()
+    write_result(first, incomplete=True, degraded=[{"reason": "quota"}])
+    real_init = run_attempt.init
+
+    def crash(*args, **kwargs):
+        raise RuntimeError("publication interrupted")
+
+    monkeypatch.setattr(run_attempt, "init", crash)
+    try:
+        run_attempt.retry(first)
+    except RuntimeError:
+        pass
+    claim = run_attempt.retry_claim_path(manifest_of(first))
+    before = claim.read_bytes()
+    for contents in (before, b"", b"uncertain partial claim"):
+        claim.write_bytes(contents)
+        recovery = read(first)["recovery"]
+        assert recovery["retryable"] is False
+        assert recovery["retryHold"]["state"] == "publication-uncertain"
+        assert recovery["blocking"]["stage"] == "retry reconciliation"
+        assert recovery["blocking"]["command"] is None
+        assert "inspect" in recovery["next"]
+        assert retry(first).returncode == 2
+        assert claim.read_bytes() == contents
+    monkeypatch.setattr(run_attempt, "init", real_init)
+    other = init()
+    write_result(other, incomplete=True, degraded=[{"reason": "quota"}])
+    child = json.loads(retry(other).stdout)
+    recovery = read(other)["recovery"]
+    assert recovery["retryable"] is False
+    assert recovery["retryHold"]["state"] == "replacement-present"
+    assert recovery["replacedBy"] == [child["runId"]]
+    assert recovery["blocking"]["command"] is None
+    assert child["runId"] in recovery["next"]
+    assert retry(other).returncode == 2
+    assert Path(recovery["retryClaim"]).is_file()
+    # A child directory with an unreadable manifest is uncertain publication, not
+    # permission to spend the parent again. Missing parent results cannot resume it.
+    Path(child["manifestPath"]).unlink()
+    Path(child["manifestPath"]).write_text("partial manifest")
+    result_path(other).unlink()
+    recovery = read(other)["recovery"]
+    assert recovery["category"] == "missing"
+    assert recovery["retryHold"]["state"] == "publication-uncertain"
+    assert recovery["blocking"]["command"] is None
+    assert Path(recovery["retryClaim"]).is_file()
+
+
+def test_repair_drift_requires_reconciliation_not_blind_fresh_review(review_run):
+    repo, init, _, _ = review_run
+    manifest = init(fix=True)
+    write_result(manifest, fixed=True, requiresPostFixReview=True)
+    (repo / "file.py").write_text("value = 2\n")
+    record = read(manifest)
+    assert record["recovery"]["category"] == "repair-drift-unknown"
+    assert record["recovery"]["blocking"]["stage"] == "repair reconciliation"
+    assert record["recovery"]["blocking"]["command"] is None
+    assert "mixed drift" in record["recovery"]["blocking"]["reason"]
+    assert record["acceptance"]["status"] == "pending-external-verification"
+
+
 def test_the_four_answers_are_separate_and_only_acceptance_json_accepts(review_run):
     repo, init, finalize, _ = review_run
     # Nothing returned: execution is still running, nothing is covered, nothing is accepted, resume is the move.

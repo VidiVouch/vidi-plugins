@@ -78,8 +78,15 @@ def task_entry(ledger, task_id):
 def derive(task):
     """State follows the latest attempt's evidence, or an explicit mark; nothing else."""
     attempts = task["attempts"]
-    if task.get("mark"):
-        state = task["mark"]["state"]
+    last = max((a["attempt"] for a in attempts), default=0)
+    # Approval is a durable hold, not a transient failure of one attempt. No later
+    # worker or manual status mark is authority to release an earlier hold.
+    holds = [a for a in attempts if a["result"] is not None and disposition(a["result"]) == "blocked-approval"]
+    mark = task.get("mark")
+    if holds:
+        state = "awaiting-approval"
+    elif mark and mark.get("attempt", 0) >= last:
+        state = mark["state"]
     elif not attempts:
         state = "pending"
     else:
@@ -105,7 +112,14 @@ def derive(task):
         terminal=state in TERMINAL,
         summary=(latest_ver["result"] if latest_ver else latest_impl).get("summary"),
         openObligations=latest_impl.get("openObligations", []),
-        gatedActions=latest_impl.get("gatedActions", []),
+        gatedActions=list(
+            dict.fromkeys(
+                [
+                    *latest_impl.get("gatedActions", []),
+                    *(action for hold in holds for action in hold["result"].get("gatedActions", [])),
+                ]
+            )
+        ),
         verification=(
             {k: latest_ver[k] for k in ("attempt", "owner", "recordedAt")}
             | {
@@ -364,8 +378,8 @@ def close(options):
         unit_dir = absolute(options.evidence_root, resolve=False) / "tasks" / options.task
         barrier["processes"] = stop(unit_dir / f"processes-{options.role}-{options.attempt}.json")
         require(
-            all(p["outcome"] != "survived" for p in barrier["processes"]),
-            "an owned process survived the barrier; inspect it before starting the next unit",
+            all(p["outcome"] in {"stopped", "gone"} for p in barrier["processes"]),
+            "process cleanup is not proven complete; inspect it before starting the next unit",
         )
         if options.repo:
             unit_dir.mkdir(parents=True, exist_ok=True)
@@ -388,7 +402,13 @@ def mark(options):
     ledger = load(options.ledger)
     task = task_entry(ledger, options.task)
     require(options.state in MARK_STATES, f"mark state must be one of {sorted(MARK_STATES)}")
-    task["mark"] = {"state": options.state, "reason": options.reason, "owner": options.owner, "recordedAt": now()}
+    task["mark"] = {
+        "state": options.state,
+        "reason": options.reason,
+        "owner": options.owner,
+        "recordedAt": now(),
+        "attempt": max((a["attempt"] for a in task["attempts"]), default=0),
+    }
     derive(task)
     save(options.ledger, ledger)
     return {"task": options.task, "state": task["state"], "terminal": task["terminal"]}

@@ -16,6 +16,7 @@ no fixer side effect is repeated.
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -58,6 +59,11 @@ NEXT = {
         "fixes were applied: keep the patch at patchPath and run one fresh read-only review of the resulting"
         " tree (run-lifecycle.md); nothing replays the fixer"
     ),
+    "repair-drift-unknown": (
+        "the run reports repairs, but their exact tree changes were not independently recorded; preserve the patch"
+        " at patchPath before teardown, inspect for unexplained or mixed drift, then initialize a fresh manifest"
+        " and run a read-only post-fix review; neither acceptance nor retry is authorized"
+    ),
     "launch-blocked": "nothing was dispatched; change what blocked the launch, then initialize a fresh manifest",
     "blocked": (
         "the same request would fail again; change credentials, tooling, limits or the tree a gate refused,"
@@ -99,6 +105,37 @@ def replacements(manifest):
             if sibling["attempt"].get("priorRunId") == manifest["runId"]:
                 found.append(sibling["runId"])
     return found
+
+
+def retry_claim_path(manifest):
+    """A permanent sibling claim leaves the predecessor's evidence directory untouched."""
+    return Path(manifest["outputs"]["artifactDir"]) / f"retry-claim-{identity(manifest['runId'])}.json"
+
+
+def claim_retry(manifest, number, cause):
+    """Take the predecessor once, durably, before init can create any replacement.
+
+    Even an empty/partial claim from a crash blocks reuse. Never clear it on failure:
+    an operator must inspect the artifacts and choose a fresh series explicitly.
+    """
+    path = retry_claim_path(manifest)
+    try:
+        stream = path.open("x")
+    except FileExistsError as exc:
+        raise ManifestError(
+            f"retry claim already exists at {path}; inspect it, never silently retry this parent"
+        ) from exc
+    with stream:
+        json.dump({"priorRunId": manifest["runId"], "attempt": number, "cause": cause}, stream)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    # Persist the directory entry as well as its contents before creating a child.
+    descriptor = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def reasons_of(result):
@@ -151,6 +188,9 @@ def classify(manifest_path):
         "artifacts": {name: Path(outputs[key]).is_file() for name, key in ARTIFACTS},
         "replacedBy": replacements(manifest),
         "treeDrift": None,
+        "retryClaim": str(retry_claim_path(manifest)) if retry_claim_path(manifest).exists() else None,
+        "fixState": None,
+        "retryHold": None,
         "category": None,
         "terminal": False,
         "retryable": False,
@@ -168,6 +208,23 @@ def classify(manifest_path):
         report.update(
             category=category, terminal=terminal, retryable=retryable, reasons=list(reasons), next=NEXT[category]
         )
+        # Result meaning and recovery authority are separate: a transient failure
+        # does not authorize spending a predecessor whose retry is already claimed.
+        if report["retryClaim"] or report["replacedBy"]:
+            if report["replacedBy"]:
+                state = "replacement-present"
+                reason = (
+                    f"this attempt already has a replacement ({', '.join(report['replacedBy'])});"
+                    " inspect its manifest and classify that run instead; never retry this parent"
+                )
+            else:
+                state = "publication-uncertain"
+                reason = (
+                    f"retry claim already exists at {report['retryClaim']}, but no intact replacement is visible;"
+                    " inspect the claim and sibling artifacts and establish whether publication is still active"
+                    " before an operator chooses recovery; do not retry or automatically clear the claim"
+                )
+            report.update(retryable=False, retryHold={"state": state, "reason": reason}, next=reason)
         return report
 
     if acceptance_path.is_file():
@@ -192,17 +249,29 @@ def classify(manifest_path):
         for p in result.get("reviewResults") or []
         if isinstance(p, dict) and isinstance(p.get("result"), dict) and p["result"].get("degraded") is False
     ]
+    report["fixState"] = {
+        "fixed": result.get("fixed"),
+        "requiresPostFixReview": result.get("requiresPostFixReview"),
+        "patchPreserved": report["artifacts"]["patch"],
+    }
     reasons = reasons_of(result)
+    repair_claimed = result.get("fixed") is True or result.get("requiresPostFixReview") is True
+    if repair_claimed and not report["artifacts"]["patch"]:
+        reasons.append("no patch at patchPath; preserve the fixes before the worktree is torn down")
     if not settled(result):
         return conclude(
             "partial", terminal=False, reasons=reasons or ["a dispatch was still active when the result was written"]
         )
     if report["treeDrift"]:
-        return conclude("stale", reasons=[report["treeDrift"]])
+        # A boolean or patch file cannot prove which edits the fixer made. Ordinary repairs and
+        # mixed external edits both require inspection; never bless all drift as expected repair.
+        category = (
+            "repair-drift-unknown"
+            if repair_claimed and report["treeDrift"] == "repository snapshot drift detected"
+            else "stale"
+        )
+        return conclude(category, reasons=[*reasons, report["treeDrift"]])
     if result.get("fixed") is not False or result.get("requiresPostFixReview") is not False:
-        # The patch is the only durable copy of the fixes once the worktree is gone; say when it is absent.
-        if not report["artifacts"]["patch"]:
-            reasons.append("no patch at patchPath; the fixes exist only in the worktree until Phase 3.5 captures them")
         return conclude("modified", reasons=reasons)
     text = "\n".join(reasons)
     transient = bool(TRANSIENT.search(text)) and not BLOCKING.search(text)
@@ -267,7 +336,12 @@ def retry(manifest_path, max_attempts=3, abandon=None):
         task_id=unit.get("taskId"),
         attempt=unit.get("attempt"),
     )
-    created = init(options, attempt=attempt_of(number + 1, manifest["runId"], cause[:500]))
+    claim_retry(manifest, number + 1, cause[:500])
+    created = init(
+        options,
+        attempt=attempt_of(number + 1, manifest["runId"], cause[:500]),
+        frozen_target=manifest["diffTarget"],
+    )
     # A retry is the same request about the same input. If either moved between classify and init, the new
     # directory is a different run; it is left in place as a record and named here, never promoted.
     require(

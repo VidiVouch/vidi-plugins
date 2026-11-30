@@ -221,7 +221,11 @@ remain explicit reduced coverage; the panel must not claim those reviewers succe
 
 The workflow does not supply acceptance from a typecheck agent. Follow the shared
 run-lifecycle protocol: save full results outside WT; if requiresPostFixReview,
-create a new manifest and run a fresh fix:false review of the resulting snapshot.
+create a new manifest with repairOverlay:true and run a fresh fix:false review
+of the resulting snapshot in the same repaired WT. Carry forward the generated
+pinned diff endpoints, not symbolic refs; round one covers tracked and new
+untracked repairs as well as the original range. Ordinary historical reviews
+leave repairOverlay:false; unrelated WIP is not implicitly admitted.
 The workflow's gate unit executed run_gate.py run with the registered current-tree
 checks and recorded `result.gate`; execute run_gate.py finalize only.
 Only acceptance.json accepted=true allows Phase 4 or the acceptance panel. Gate

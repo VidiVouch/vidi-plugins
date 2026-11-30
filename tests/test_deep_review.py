@@ -200,13 +200,45 @@ const calls = [], logs = [];
 let active = 0, peak = 0;
 const agent = async (prompt, opts) => {
   active++; peak = Math.max(active, peak);
-  const index = calls.push({prompt, opts}) - 1;
+  const call = {prompt, opts};
+  if (input.registry && opts.agentType) {
+    if (!input.registry[opts.agentType]) throw new Error(`unknown agent type ${opts.agentType}`);
+    call.definition = input.registry[opts.agentType];
+  }
+  const index = calls.push(call) - 1;
   await new Promise(resolve => setImmediate(resolve));
   if (input.leakyParallel && index > 0) await new Promise(resolve => setTimeout(resolve, 30));
   active--;
   const response = input.responses[opts.label];
   if (typeof response === 'string' && response.startsWith('__throw__')) throw new Error(response.slice('__throw__:'.length) || 'fixture error');
   if (response !== undefined) return response;
+  if (opts.label.startsWith('citations:')) {
+    const stage = opts.label.split(':')[1].split('#')[0];
+    const round = Number(opts.label.split('#')[1]);
+    const command = prompt.split('\n').at(-1);
+    const tokens = [...command.matchAll(/'((?:[^']|'\\'')*)'/g)].map(m => m[1].replace(/'\\''/g, "'"));
+    const payload = stage === 'freeze' ? null : /^PACKET_JSON: (.+)$/m.exec(prompt)[1];
+    const packetPath = stage === 'freeze' ? null : JSON.parse(/^PACKET_FILE_PATH: (.+)$/m.exec(prompt)[1]);
+    if (input.realCitations) {
+      // Stand in for the Write API, not a shell echo/heredoc that recreates ARG_MAX.
+      if (stage !== 'freeze') {
+        if (tokens[1] !== packetPath) throw new Error('packet path does not match supplied helper command');
+        fs.writeFileSync(packetPath, payload, {flag: 'wx'});
+      }
+      const quote = value => "'" + value.replace(/'/g, "'\\''") + "'";
+      const actual = command.replace(/^python3 "[^"]+"/, quote(input.python) + ' ' + quote(input.judgingHelper));
+      if (Buffer.byteLength(actual) >= 128 * 1024) throw new Error('shell command exceeds Linux per-argument limit');
+      const run = spawnSync('/bin/sh', ['-c', actual], {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024});
+      return {exitCode: run.status, stderr: run.stderr, ...(run.stdout?.trim() ? {report: JSON.parse(run.stdout)} : {})};
+    }
+    const report = {runId: input.args.run.id, round, treeId: 'b'.repeat(64), manifestId: 'c'.repeat(64)};
+    if (stage !== 'freeze') {
+      report.stage = stage;
+      report.packet = JSON.parse(payload);
+      report.errors = Object.fromEntries(Object.entries(report.packet.results).map(([key, slot]) => [key, slot.error]));
+    }
+    return {exitCode: 0, stderr: '', report};
+  }
   if (opts.label.startsWith('gate:')) {
     // Stand in for the gate courier: run the owned helper the prompt names, once, and return its printed report unchanged.
     const manifest = /--manifest "([^"]+)"/.exec(prompt)[1];
@@ -237,7 +269,15 @@ new AsyncFunction('args', 'agent', 'parallel', 'log', 'phase', 'budget', source)
 
 
 def workflow(
-    args=None, responses=None, *, succeeds=True, budget=None, path=None, leaky_parallel=False
+    args=None,
+    responses=None,
+    *,
+    succeeds=True,
+    budget=None,
+    path=None,
+    leaky_parallel=False,
+    registry=None,
+    real_citations=False,
 ) -> dict[str, Any]:
     assert NODE, "Node is required for offline Workflow behavior tests"
     params = {
@@ -263,6 +303,9 @@ def workflow(
                 "leakyParallel": leaky_parallel,
                 "python": sys.executable,
                 "gateHelper": str(SKILL / "scripts/run_gate.py"),
+                "judgingHelper": str(SKILL / "scripts/judging.py"),
+                "registry": registry,
+                "realCitations": real_citations,
             }
         ),
     )
@@ -369,6 +412,29 @@ def test_all_disabled_is_no_data():
     defaults = json.loads((SKILL / "reviewer-defaults.json").read_text())
     result = workflow({"reviewers": {key: {"policy": "disabled", "available": False} for key in defaults}})["result"]
     assert result["incomplete"] and not result["attempted"] and not result["successful"]
+
+
+@pytest.mark.parametrize(
+    "mode,target",
+    [("base", {"base": "abc"}), ("commit", {"sha": "abc"}), ("range", {"rangeA": "abc", "rangeB": "def"})],
+)
+def test_fresh_post_fix_round_includes_only_explicit_repair_overlay(mode, target):
+    for overlay in (False, True):
+        data = workflow(
+            {
+                "mode": mode,
+                **target,
+                "repairOverlay": overlay,
+                "reviewers": {"codex-native": {"policy": "required", "available": True}},
+            }
+        )
+        assert "codex-native#1" in [c["opts"]["label"] for c in data["calls"]]
+        prompts = [c["prompt"] for c in data["calls"] if c["opts"]["phase"] == "Review"]
+        assert prompts
+        for prompt in prompts:
+            assert ("git diff HEAD and untracked files" in prompt) is overlay
+            if overlay:
+                assert "external adapter unable to cover" in prompt
 
 
 def test_findings_aggregate_with_source_and_fresh_rounds():
@@ -891,15 +957,18 @@ def test_gate_evidence_is_the_value_the_controller_receives():
     }
     assert not result["incomplete"] and not any(d["key"] == "gate" for d in result["degraded"])
     entry = next(d for d in result["admission"]["dispatches"] if d["label"] == COURIER)
-    assert entry == {
-        "label": COURIER,
-        "phase": "Conclude",
-        "state": "returned",
-        "reason": "",
-        "agentType": "vidi-skills:gate-courier",  # the requested identity; what answered is read from the transcript afterwards
-        "model": None,
-        "executor": {"kind": "run_gate.py", "wrapper": "vidi-skills:gate-courier"},
-    }
+    assert (
+        entry
+        == {
+            "label": COURIER,
+            "phase": "Conclude",
+            "state": "returned",
+            "reason": "",
+            "agentType": "vidi-skills:gate-courier",  # the requested identity; what answered is read from the transcript afterwards
+            "model": None,
+            "executor": {"kind": "run_gate.py", "wrapper": "vidi-skills:gate-courier"},
+        }
+    )
     # The courier is a dispatched unit like any other: counted, barriered, and the last one.
     assert result["admission"]["started"] == len(data["calls"]) == 3
     assert result["admission"]["barriers"][-1] == {"name": "conclude", "dispatched": 3, "open": 0}

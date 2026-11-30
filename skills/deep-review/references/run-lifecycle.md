@@ -50,7 +50,14 @@ do not hide untracked application code to make verification pass.
 
 Init returns runId, snapshotId, rubricId, manifestPath, and argsFile. The generated
 args contain `run:{id,snapshotId,manifestPath}`. Pass that entire object to Workflow,
-not the original unbound args or an abbreviated reconstruction.
+not the original unbound args or an abbreviated reconstruction. `diffTarget` in
+the manifest freezes exact commit IDs and diff semantics: base mode records the
+base tip, upper HEAD and merge base; range mode records both two-dot endpoints;
+commit mode records the commit and its parents. Generated args dispatch the
+pinned endpoints (base dispatch uses the frozen merge base). The target is part
+of rubricId, so moving a shared symbolic ref cannot reuse the old acceptance for
+a new baseline. Resume and retry retain the original pinned target; they never
+silently re-resolve the original symbolic arguments.
 
 The manifest is the run's recovery record, written before anything is dispatched.
 Besides the snapshot and the full arguments it holds the workflow and contract
@@ -147,8 +154,11 @@ result or patch is not in the run directory is retained.
 1. If incomplete, preserve the result and any partial edits, and stop automatic
    progression. Do not commit, rebase, or advance a ledger. Recovery is explicit.
 2. If requiresPostFixReview=true, preserve the patch and original result. Create
-   a new manifest for the resulting tree with fix=false, then run one fresh
-   read-only review of that exact snapshot. Do not relax the old snapshot check.
+   a new manifest for the resulting tree with fix=false and repairOverlay=true,
+   retaining the same repaired review root and the generated pinned diff endpoints.
+   Run one fresh read-only review of that exact snapshot, including tracked edits
+   and new untracked files in round one. Ordinary historical reviews omit this
+   overlay; unrelated WIP does not widen their scope. Do not relax the old snapshot check.
    If it finds actionable defects, return changes-required; do not start an
    unbounded outer repair loop. Further repairs remain under the owner's round
    cap and require fresh attempts.

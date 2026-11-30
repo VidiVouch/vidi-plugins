@@ -1,6 +1,7 @@
 """A unit's process registry holds only children the run started in their own session; the barrier
 stops exactly those, identified by pid, group and start time, and never anything else."""
 
+import importlib.util
 import json
 import os
 import signal
@@ -82,7 +83,7 @@ def test_stop_ends_registered_sessions_and_leaves_everything_else(tmp_path, chil
     assert cli("stop", "--registry", tmp_path / "missing.json") == []
 
 
-def test_stop_ends_group_members_a_finished_leader_left_behind(tmp_path, children):
+def test_stop_refuses_group_members_a_finished_leader_left_behind(tmp_path, children):
     registry = tmp_path / "processes.json"
     leader = children(command=LEAVER, stdin=subprocess.PIPE)
     entry = cli("register", "--registry", registry, "--pid", leader.pid)
@@ -90,9 +91,8 @@ def test_stop_ends_group_members_a_finished_leader_left_behind(tmp_path, childre
     assert leader.wait(timeout=10) == 0  # the leader is gone before the barrier runs
     orphans = [pid for pid in group_members(leader.pid) if pid != leader.pid]
     assert orphans, "the leader should have left a sleeper in its group"
-    assert cli("stop", "--registry", registry) == [{**entry, "outcome": "stopped"}]
-    assert group_members(leader.pid) == []
-    assert cli("stop", "--registry", registry) == [{**entry, "outcome": "gone"}]
+    assert cli("stop", "--registry", registry) == [{**entry, "outcome": "unverified"}]
+    assert group_members(leader.pid) == orphans
 
 
 def test_stop_skips_a_pid_that_now_belongs_to_another_process(tmp_path, children):
@@ -104,3 +104,49 @@ def test_stop_skips_a_pid_that_now_belongs_to_another_process(tmp_path, children
     assert alive.poll() is None  # the identity did not match, so the run did not own it
     registry.write_text("not json")
     assert "cannot read" in cli("stop", "--registry", registry, success=False)
+
+
+@pytest.fixture
+def mocked_processes(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("owned_processes_under_test", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    registry = tmp_path / "processes.json"
+    entry = {"pid": 101, "pgid": 101, "started": "original generation"}
+    registry.write_text(json.dumps([entry]))
+    signals = []
+    # Every signal is intercepted: fake PIDs must never touch real processes.
+    monkeypatch.setattr(module.os, "killpg", lambda pgid, signum: signals.append((pgid, signum)))
+    monkeypatch.setattr(module.os, "getpgrp", lambda: 999)
+    return module, registry, entry, signals
+
+
+def test_stop_refuses_reused_group_after_both_leaders_exited(mocked_processes, monkeypatch):
+    module, registry, entry, signals = mocked_processes
+    # The original group disappeared; its PGID was reused. The replacement leader
+    # also exited, leaving unrelated live members and no leader PID to compare.
+    monkeypatch.setattr(module, "inspect", lambda pid: None)
+    monkeypatch.setattr(module, "members", lambda pgid: [202, 203])
+    assert module.stop(registry, grace=0) == [{**entry, "outcome": "unverified"}]
+    assert signals == []
+
+
+@pytest.mark.parametrize("disappears_before_signal", [True, False])
+def test_stop_rechecks_ownership_before_signaling(mocked_processes, monkeypatch, disappears_before_signal):
+    module, registry, entry, signals = mocked_processes
+    observations = iter([True, None] if disappears_before_signal else [True, True, None])
+    monkeypatch.setattr(module, "owned", lambda entry: next(observations, None))
+    monkeypatch.setattr(module, "members", lambda pgid: [202])
+    assert module.stop(registry, grace=0) == [{**entry, "outcome": "unverified"}]
+    assert signals == ([] if disappears_before_signal else [(entry["pgid"], signal.SIGTERM)])
+
+
+def test_stop_does_not_report_gone_when_group_inspection_fails(mocked_processes, monkeypatch):
+    module, registry, entry, signals = mocked_processes
+    monkeypatch.setattr(module, "inspect", lambda pid: None)
+    monkeypatch.setattr(
+        module.subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess([], 1, "", "error")
+    )
+    with pytest.raises(module.ProcessError, match="cannot inspect process group"):
+        module.stop(registry, grace=0)
+    assert signals == []

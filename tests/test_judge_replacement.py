@@ -21,7 +21,7 @@ status_api = importlib.import_module("run_status")
 
 
 def judge_calls(data):
-    return [c for c in data["calls"] if c["opts"]["phase"] == "Judge"]
+    return [c for c in data["calls"] if c["opts"]["label"].startswith("judge-")]
 
 
 def dispatch(data, label):
@@ -108,7 +108,7 @@ def test_two_failed_judges_are_replaced_in_one_step_and_fill_the_panel():
     result = data["result"]
     labels = [c["opts"]["label"] for c in judge_calls(data)]
     assert labels == [f"{name}#1" for name in PANEL] + ["judge-fable#1:replacement", "judge-grok#1:replacement"]
-    assert len(data["calls"]) == 7  # two reviewers, three judges, two replacements, report-only
+    assert len(data["calls"]) == 10  # two reviewers, three judges, two replacements, three validation couriers
     assert set(result["judgeResults"][0]["replaced"]) == {"judge-fable", "judge-grok"}
     assert all(result["judgeResults"][0]["results"][name]["error"] == "" for name in PANEL)
     assert not result["incomplete"] and result["degraded"] == []
@@ -116,10 +116,12 @@ def test_two_failed_judges_are_replaced_in_one_step_and_fill_the_panel():
 
 
 def test_a_replacement_the_admission_stop_cancels_is_recorded_and_not_tried_again():
-    data = workflow({"judges": panel(), "limits": {"maxAgents": 4}}, {**ONE, **unanimous("confirmed")})
+    data = workflow(
+        {"judges": panel(), "limits": {"maxAgents": 7}}, {**ONE, **unanimous("confirmed"), "judge-grok#1": None}
+    )
     result = data["result"]
-    assert len(data["calls"]) == 4 and result["incomplete"]
-    assert dispatch(data, "judge-grok#1")["state"] == "cancelled"
+    assert len(data["calls"]) == 7 and result["incomplete"]
+    assert dispatch(data, "judge-grok#1")["state"] == "failed"
     assert dispatch(data, "judge-grok#1:replacement")["state"] == "cancelled"
     assert [d["label"] for d in result["admission"]["dispatches"] if d["label"].startswith("judge-grok")] == [
         "judge-grok#1",
