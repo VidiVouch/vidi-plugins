@@ -433,7 +433,7 @@ def test_named_definitions_dispatch_without_a_runtime_instance_name():
     """Reviewer and fixer lanes select a definition by agentType only; a `name` would make a teammate."""
     data = workflow({"reviewers": {"grok": direct()}, "fix": True}, {"grok#1": {**CLEAN, "findings": [FINDING]}})
     typed = [c for c in data["calls"] if "agentType" in c["opts"]]
-    assert {c["opts"]["agentType"] for c in typed} == {"fixer", direct()["agentType"]}
+    assert {c["opts"]["agentType"] for c in typed} == {"vidi-skills:fixer", direct()["agentType"]}
     assert any(c["opts"]["phase"] == "Fix" for c in typed)
     for call in typed:
         assert not ({"name", "team_name", "resume", "fork", "isolation"} & set(call["opts"])), call["opts"]
@@ -822,7 +822,7 @@ def test_dispatch_refuses_a_unit_without_a_result_schema(tmp_path):
         "phase: 'Conclude', schema: GATE_OUT",
     ):
         assert site in source
-    marker = "phase: 'Fix', schema: FIX_OUT, agentType: 'fixer'"
+    marker = "phase: 'Fix', schema: FIX_OUT, agentType: 'vidi-skills:fixer'"
     patched = tmp_path / "untyped.workflow.js"
     patched.write_text(source.replace(marker, marker.replace("schema: FIX_OUT, ", "")))
     data = workflow({"fix": True}, ONE_FINDING, path=patched)
@@ -869,7 +869,7 @@ def test_gate_evidence_is_the_value_the_controller_receives():
     the courier's return value, records it with run_gate.py as the executor, and stays complete because it passed."""
     data = workflow({"gate": {**GATE, "registry": "/evidence/processes-implementer-1.json"}}, {COURIER: GATE_PACKET})
     courier = next(c for c in data["calls"] if c["opts"]["label"] == COURIER)
-    assert courier["opts"]["phase"] == "Conclude" and courier["opts"]["agentType"] == "gate-courier"
+    assert courier["opts"]["phase"] == "Conclude" and courier["opts"]["agentType"] == "vidi-skills:gate-courier"
     assert set(courier["opts"]) <= FRESH_OPTS
     schema = json.loads((SKILL / "gate-output.schema.json").read_text())
     assert courier["opts"]["schema"]["required"] == schema["required"]
@@ -887,7 +887,7 @@ def test_gate_evidence_is_the_value_the_controller_receives():
         "reason": "",
         "report": GATE_REPORT,
         "executor": {"kind": "run_gate.py", "manifestPath": "/artifacts/manifest.json"},
-        "courier": {"label": COURIER, "agentType": "gate-courier"},
+        "courier": {"label": COURIER, "agentType": "vidi-skills:gate-courier"},
     }
     assert not result["incomplete"] and not any(d["key"] == "gate" for d in result["degraded"])
     entry = next(d for d in result["admission"]["dispatches"] if d["label"] == COURIER)
@@ -896,9 +896,9 @@ def test_gate_evidence_is_the_value_the_controller_receives():
         "phase": "Conclude",
         "state": "returned",
         "reason": "",
-        "agentType": "gate-courier",  # the requested identity; what answered is read from the transcript afterwards
+        "agentType": "vidi-skills:gate-courier",  # the requested identity; what answered is read from the transcript afterwards
         "model": None,
-        "executor": {"kind": "run_gate.py", "wrapper": "gate-courier"},
+        "executor": {"kind": "run_gate.py", "wrapper": "vidi-skills:gate-courier"},
     }
     # The courier is a dispatched unit like any other: counted, barriered, and the last one.
     assert result["admission"]["started"] == len(data["calls"]) == 3

@@ -130,7 +130,7 @@ def test_mocked_workflow_runs_the_gate_through_its_courier_and_finalize_binds_th
     data = workflow(bound_args)
     completed = data["result"]
     courier = next(c for c in data["calls"] if c["opts"]["label"] == "gate:run_gate.py#1")
-    assert f'run --manifest "{manifest}"' in courier["prompt"] and courier["opts"]["agentType"] == "gate-courier"
+    assert f'run --manifest "{manifest}"' in courier["prompt"] and courier["opts"]["agentType"] == "vidi-skills:gate-courier"
     on_disk = json.loads((manifest.parent / "gate-result.json").read_text())
     assert completed["gate"]["state"] == "passed" and completed["gate"]["report"] == on_disk
     assert on_disk["executor"]["helper"] == "run_gate.py" and on_disk["executor"]["pid"] != os.getpid()

@@ -66,7 +66,7 @@ def test_malformed_named_agent_evidence_is_refused(bad):
 def test_typed_dispatches_select_the_definition_and_omit_the_model_override():
     data = workflow({"reviewers": {"grok": direct()}, "fix": True}, {"grok#1": {**CLEAN, "findings": [FINDING]}})
     typed = [c for c in data["calls"] if "agentType" in c["opts"]]
-    assert {c["opts"]["agentType"] for c in typed} == {"fixer", direct()["agentType"]}
+    assert {c["opts"]["agentType"] for c in typed} == {"vidi-skills:fixer", direct()["agentType"]}
     for call in typed:
         assert "model" not in call["opts"], call["opts"]
     assert data["result"]["fixed"]
@@ -75,7 +75,7 @@ def test_typed_dispatches_select_the_definition_and_omit_the_model_override():
 def test_a_typed_dispatch_with_a_model_override_stops_the_run(tmp_path):
     """A future edit that adds a per-call alias to a definition dispatch cannot run it on the alias."""
     source = (SKILL / "deep-review.workflow.js").read_text()
-    marker = "phase: 'Fix', schema: FIX_OUT, agentType: 'fixer'"
+    marker = "phase: 'Fix', schema: FIX_OUT, agentType: 'vidi-skills:fixer'"
     assert source.count(marker) == 1
     patched = tmp_path / "patched.workflow.js"
     patched.write_text(source.replace(marker, marker + ", model: 'opus'"))
@@ -87,7 +87,7 @@ def test_a_typed_dispatch_with_a_model_override_stops_the_run(tmp_path):
     assert (
         "per-call model override" in result["admission"]["stopReason"] and "fixer" in result["admission"]["stopReason"]
     )
-    assert not any(c["opts"].get("agentType") == "fixer" for c in data["calls"])
+    assert not any(c["opts"].get("agentType") == "vidi-skills:fixer" for c in data["calls"])
     assert any(d["label"].startswith("fix:") and d["state"] == "cancelled" for d in result["admission"]["dispatches"])
     # `fixed` stays true by design (a dispatched fixer may have edited); the record says the fixer never returned.
     assert any(d["key"] == "fix#1" and "fixer failed" in d["reason"] for d in result["degraded"])

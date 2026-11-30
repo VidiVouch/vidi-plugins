@@ -75,7 +75,12 @@ def test_test_evidence_naming_a_source_defect_repairs_the_source_owner_without_r
     assert routed["id"] == "0" and routed["line_start"] == 3 and routed["line_end"] == 4
     assert routed["escalatedFrom"] == {"file": "tests/test_a.py", "round": 1, "reason": REASON, "evidence": EVIDENCE}
     assert '"escalations"' in second["prompt"] and "cannot be escalated again" in second["prompt"]
-    assert second["opts"]["agentType"] == "fixer" and set(second["opts"]) == {"label", "phase", "schema", "agentType"}
+    assert second["opts"]["agentType"] == "vidi-skills:fixer" and set(second["opts"]) == {
+        "label",
+        "phase",
+        "schema",
+        "agentType",
+    }
     assert len(review_calls(data, 1)) == 2, "the review lanes of round 1 are not rerun for the escalation"
     assert len(data["calls"]) == 2 + 1 + 2 + 2, (
         "round 1: two reviewers, the boss, two fixers; round 2: two reviewers and nothing to judge"

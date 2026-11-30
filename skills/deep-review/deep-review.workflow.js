@@ -1163,7 +1163,7 @@ while (round < MAX_ROUNDS && REVIEWERS.length && !requiredFailed() && !stopReaso
     const buckets = bucketize(groups, N)
     const fixes = await parallel(
       buckets.map((bucket, i) => () =>
-        dispatch(fixBucketPrompt(bucket), { label: `fix:${stage}${i + 1}/${buckets.length}#${round}`, phase: 'Fix', schema: FIX_OUT, agentType: 'fixer' }).catch(() => null),
+        dispatch(fixBucketPrompt(bucket), { label: `fix:${stage}${i + 1}/${buckets.length}#${round}`, phase: 'Fix', schema: FIX_OUT, agentType: 'vidi-skills:fixer' }).catch(() => null),
       ),
     )
     await barrier(stage === 'bucket' ? `fix#${round}` : `fix:${stage}#${round}`)
@@ -1286,8 +1286,8 @@ async function measureGate(reviewComplete) {
   if (fixesApplied) return { ...record, reason: 'fixes were applied; the gate belongs to the fresh read-only run of the resulting snapshot' }
   if (!reviewComplete) return { ...record, reason: 'review incomplete; acceptance is already blocked' }
   const label = `gate:run_gate.py#${round}`
-  record.courier = { label, agentType: 'gate-courier' }
-  const out = await dispatch(gatePrompt(), { label, phase: 'Conclude', schema: GATE_OUT, agentType: 'gate-courier' }, { kind: 'run_gate.py', wrapper: 'gate-courier' }).catch(() => null)
+  record.courier = { label, agentType: 'vidi-skills:gate-courier' }
+  const out = await dispatch(gatePrompt(), { label, phase: 'Conclude', schema: GATE_OUT, agentType: 'vidi-skills:gate-courier' }, { kind: 'run_gate.py', wrapper: 'vidi-skills:gate-courier' }).catch(() => null)
   const cancelled = dispatches.find((d) => d.label === label)?.state === 'cancelled'
   const evidence = gateEvidence(out, cancelled)
   if (evidence.state === 'passed') status['gate'] = 'ok'
