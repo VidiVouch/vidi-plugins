@@ -1,0 +1,78 @@
+skills/deep-review/deep-review.workflow.js
+  s_03884f112049a1::t_e01c34345ad89f 1211,1334-1335
+  s_03884f112049a1::t_cdefd682855d4d 554,770-772,845-866,878-896,901-902,911-912
+tests/test_deep_review.py
+  s_03884f112049a1::t_cdf134c71bc8ea 502,938,956
+  s_03884f112049a1::t_0a54d407c25e8b 203-208,215-241,272-280,306-308,417-439,891,960-971
+tests/test_fixer_ownership.py
+  s_03884f112049a1::t_0968d25cca4272 78-83
+tests/test_named_agents.py
+  s_03884f112049a1::t_36c653921c6230 71,80,92
+  s_03884f112049a1::t_f18239dd1bbc40 5-6,98-136
+agents/gate-courier.md
+  s_03884f112049a1::t_0ca2de9a0899d0 3-4,17-36,48-50
+skills/deep-review/SKILL.md
+  s_03884f112049a1::t_9c3dfc04291872 409,427-432,500-514,527-528,693-696
+skills/deep-review/references/result-meaning.md
+  s_03884f112049a1::t_bce8dcaa8b1b4c 50-59,123-142,146-152,210,212-216
+skills/deep-review/references/run-lifecycle.md
+  s_03884f112049a1::t_00301d32fe0ae1 53-60,157-161
+skills/deep-review/scripts/judging.py
+  s_03884f112049a1::t_c667075db98ac3 10-11,111,153,186,220-347,368-374,377-383
+skills/deep-review/scripts/owned_processes.py
+  s_03884f112049a1::t_dedf6f9e6a03d0 71,73,88-89,91-92,94-106,108-111,115,118-119,121-122,124-133
+skills/deep-review/scripts/run_attempt.py
+  s_03884f112049a1::t_a2aa661230bbf3 19,62-66,110-140,191-193,211-227,252-256,258-260,266-273,339-344
+skills/deep-review/scripts/run_gate.py
+  s_03884f112049a1::t_ea3c0660bef4e7 14-15,68-69,72-76,79-81,87,94,108,130,139-144,335-359
+skills/deep-review/scripts/run_manifest.py
+  s_03884f112049a1::t_836d968466ce29 111,168,221-282,443,456-457,462,471,522,579,581
+skills/deep-review/scripts/run_status.py
+  s_03884f112049a1::t_2465a9d5b67ca5 212-213,245-250,283-285
+skills/deep-review/scripts/work_ledger.py
+  s_03884f112049a1::t_202da86e75c38b 81-89,115-122,381-382,405-411
+skills/rebuild-examine/SKILL.md
+  s_03884f112049a1::t_7df5fc125a6c41 224-228
+tests/test_convergence.py
+  s_03884f112049a1::t_78501c3e533b9c 259
+tests/test_evidence_merge.py
+  s_03884f112049a1::t_5765b9ea9ee9a1 29-33
+tests/test_failure_fixtures.py
+  s_03884f112049a1::t_8e49cb0a496efa 456-463
+tests/test_judge_replacement.py
+  s_03884f112049a1::t_07b7febdadfbb8 24,111,119-121,123-124
+tests/test_judging_panel.py
+  s_03884f112049a1::t_48dacc56424895 131,150-152,166,182,184-185,191,402-403
+tests/test_judging_round.py
+  s_03884f112049a1::t_496c775af1c9cc 1-215
+tests/test_owned_processes.py
+  s_03884f112049a1::t_109a7a04e5fabb 4,86,94-95,107-152
+tests/test_reuse_result.py
+  s_03884f112049a1::t_62265db42b618a 140-164
+tests/test_run_attempt.py
+  s_03884f112049a1::t_896b7a8a47b2d5 405-532,537
+tests/test_run_gate.py
+  s_03884f112049a1::t_b713cdbf35cc41 10,134-137,364-402
+tests/test_run_manifest.py
+  s_03884f112049a1::t_38805b4e2eeea0 101-193
+tests/test_run_status.py
+  s_03884f112049a1::t_24ac59ef6cfe0a 35-100
+tests/test_work_ledger.py
+  s_03884f112049a1::t_731df97b725a51 728-795
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3801941e06265f2f4f6c302383786efa2beca75a",
+  "prompts": {},
+  "sessions": {
+    "s_03884f112049a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a02ff12c-5902-465d-8d6b-b3546ac0e382",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    }
+  }
+}
