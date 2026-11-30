@@ -7,7 +7,7 @@ code-review findings.
 
 | Agent type | Requested model |
 | --- | --- |
-| `vidi-skills:design-judge-fable` | `claude-fable-5-1[1m]` |
+| `vidi-skills:design-judge-fable` | `claude-fable-5-2[1m]` |
 | `vidi-skills:design-judge-astra` | `gpt-6-astra[1m]` |
 | `vidi-skills:design-judge-grok` | `grok-4.7` |
 

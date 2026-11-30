@@ -7,7 +7,7 @@ export const meta = {
 // No filesystem, builder, runtime verifier or automatic acceptance in this script.
 // The coordinator prepares/verifies evidence and owns the bounded outer cycle.
 const SEATS = [
-  ['design-judge-fable', 'claude-fable-5-1[1m]'],
+  ['design-judge-fable', 'claude-fable-5-2[1m]'],
   ['design-judge-astra', 'gpt-6-astra[1m]'],
   ['design-judge-grok', 'grok-4.7'],
 ]
