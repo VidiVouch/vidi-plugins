@@ -1,0 +1,21 @@
+.claude-plugin/plugin.json
+  s_0893583e969246::t_7a1c69b641cced 3
+.codex-plugin/plugin.json
+  s_0893583e969246::t_a98390ced4dd28 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cb3d1e7317aca76f8f5463dea2301c9e330bf1c8",
+  "prompts": {},
+  "sessions": {
+    "s_0893583e969246": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e45d928a-b8b1-43d8-b91d-f4d815aa44f2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    }
+  }
+}
