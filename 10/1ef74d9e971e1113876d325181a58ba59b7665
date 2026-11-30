@@ -1,0 +1,29 @@
+agents/judge-fable.md
+  s_0893583e969246::t_8eaa9a501606f9 3-4
+skills/deep-review/model-roles.json
+  s_0893583e969246::t_32d9d9a3fdf215 3,6
+skills/deep-review/references/judge-contract.md
+  s_0893583e969246::t_6856e57598e92a 17
+skills/deep-review/references/models.md
+  s_0893583e969246::t_7eda5c60156a6d 28-29,33
+tests/test_judging_panel.py
+  s_0893583e969246::t_7c2c251d3e5558 429,446,478,481,494
+tests/test_model_evidence.py
+  s_0893583e969246::t_75e282a7a3bc03 86,89-90,98,129,132,138-139,142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "101ef74d9e971e1113876d325181a58ba59b7665",
+  "prompts": {},
+  "sessions": {
+    "s_0893583e969246": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e45d928a-b8b1-43d8-b91d-f4d815aa44f2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    }
+  }
+}
