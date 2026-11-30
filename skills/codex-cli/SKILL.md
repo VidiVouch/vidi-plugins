@@ -5,13 +5,16 @@ description: Shared mechanics for invoking the Codex CLI (gpt-6.1-terra, gpt-6.2
 
 # Codex CLI mechanics
 
-The GPT models are only reachable through the Codex CLI (`~/.codex/config.toml`
-names the default, `gpt-6.2-sol` here on 2026-11-25). Pass `--model gpt-6.1-terra`
-for routine work, `--model gpt-6.2-sol` for bigger tasks, and keep
-`gpt-6.2-astra` for critical design work and decisions. There is no
-`gpt-6.2-terra`; the older `gpt-6-terra`/`gpt-6-sol` names were rejected on
-0.153.4 (below). The run header's `model:` line is the evidence of what ran.
-Three invocation paths:
+This skill covers the Codex CLI harness, not every route to its underlying
+models. A configured compatible proxy can also serve Astra directly to a named
+Claude Code agent; that does not reproduce Codex's native review behavior. Do not
+assume the user's CLI default or proxy catalog (`~/.codex/config.toml`
+named `gpt-6.2-sol` on 2026-11-25). Pass an explicit supported model
+when the task requires one: gpt-6.1-terra for routine work, gpt-6.2-sol for larger
+tasks, and gpt-6.2-astra for critical decisions, subject to actual availability
+(there is no gpt-6.2-terra; see the 0.167.0 entry below). The historical
+gpt-6-terra/gpt-6-sol names below were rejected on 0.153.4, not aliases.
+Three CLI invocation paths:
 
 - `codex exec` — non-interactive agent run with a self-contained prompt
   (implementation, investigation, data analysis). Use `-s read-only` for
@@ -22,6 +25,13 @@ Three invocation paths:
   adversarial review prompt and JSON-schema output (used by deep-review
   Agent C). Resolve it with
   `ls "$HOME/.claude/plugins/cache/openai-codex/codex/"*/scripts/codex-companion.mjs | sort -V | tail -1`.
+
+Codex runs are metered. A run the user asked for in the current request is
+authorized by that request. Evaluation campaigns, repeated trials, model
+comparisons, extra reviewers, and smoke tests the task did not name need their
+own approval first; see deep-review/references/approvals.md, gate `paid-calls`.
+Inexpensive is not free, and `--dangerously-bypass-approvals-and-sandbox` is
+never the answer to a closed gate.
 
 ## Repo targeting
 
@@ -80,10 +90,15 @@ in the shared checkout. Read-only runs can share a checkout.
 
 ## Inside workflows and subagents
 
-The Agent/Workflow `model` parameter only takes Claude models, so codex runs
-inside workflows go through a thin Claude wrapper agent — see the "Using
-gpt-6 and gpt-5.6 inside workflows and subagents" section of CLAUDE.md for the wrapper
-pattern, labeling convention, and budget caveats.
+A named agent definition can select a full provider model ID through the
+configured proxy. Select its agent type and omit the per-call alias override.
+Deep-review uses this for its Astra standard/adversarial and Grok discovery lanes.
+Their structured results come from the workflow's schema contract, not Codex.
+
+A wrapper is still used when deliberately invoking the Codex CLI harness from a
+workflow. Keep that role mechanical, preserve the CLI's result and failure
+signals, and never substitute direct model review silently. Native Codex and the
+legacy companion are separate opt-in lanes in deep-review.
 
 ## Verified behaviors
 
@@ -113,8 +128,9 @@ examples are how broken invocations creep in.
 - **codex-cli 0.167.0** (2026-11-25): `--model gpt-6.2-astra`, `--model gpt-6.2-sol` and
   `--model gpt-6.1-terra` each complete a read-only `codex exec --json` turn
   (`turn.completed`). The run header prints the model actually used
-  (`model: <id>`); a command without `--model` runs whatever
-  `~/.codex/config.toml` names, so a label alone is not proof of the model.
+  (`model: <id>`), which is the evidence to quote; a reviewer that passes no
+  `--model` runs whatever `~/.codex/config.toml` names, so a label is not proof
+  of the model. The proxy catalog advertises no `gpt-6.2-terra`.
 - **Environment-dependent failure** (observed 2026-07-11 on another machine,
   NOT reproducible on this one at 0.144.1): `codex exec -m gpt-6-astra` can die
   with `failed to initialize in-process app-server client: Operation not

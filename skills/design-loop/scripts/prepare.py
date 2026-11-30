@@ -13,7 +13,7 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
 MODELS = {
-    "design-judge-fable": "claude-fable-5-1[1m]",
+    "design-judge-fable": "claude-fable-5-2[1m]",
     "design-judge-astra": "gpt-6-astra[1m]",
     "design-judge-grok": "grok-4.7",
 }

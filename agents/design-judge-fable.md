@@ -1,7 +1,7 @@
 ---
 name: design-judge-fable
 description: Independent visual-design judge on Fable. Reviews one frozen public evidence packet and returns structured findings, ratings and a comparison. Read-only; separate from code-review adjudication.
-model: claude-fable-5-1[1m]
+model: claude-fable-5-2[1m]
 tools: Read
 ---
 
