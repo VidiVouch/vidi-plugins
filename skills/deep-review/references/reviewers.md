@@ -8,8 +8,8 @@
 | claude-conventions | required | Existing sonnet-alias agent |
 | opus | optional | vidi-skills:opus-reviewer, model claude-opus-5-5[1m] |
 | fable | optional | vidi-skills:fable-reviewer, model claude-fable-5-2[1m] |
-| astra-standard | optional | vidi-skills:astra-reviewer, model gpt-6.2-astra |
-| astra-adversarial | optional | vidi-skills:astra-adversarial-reviewer, model gpt-6.2-astra |
+| astra-standard | optional | vidi-skills:astra-reviewer, model gpt-6.3-astra |
+| astra-adversarial | optional | vidi-skills:astra-adversarial-reviewer, model gpt-6.3-astra |
 | grok | optional | vidi-skills:grok-reviewer, model grok-4.7 |
 | codex-native | disabled | Sonnet wrapper running the native Codex CLI reviewer |
 | codex-adversarial | disabled | Sonnet wrapper running the legacy Codex companion |

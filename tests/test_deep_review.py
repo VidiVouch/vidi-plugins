@@ -99,7 +99,7 @@ def catalog(monkeypatch, payload):
 
 
 def test_direct_catalog_and_auth_are_not_upstream_proof(tmp_path, monkeypatch):
-    ids = ["gpt-6.2-astra", "grok-4.7", "claude-opus-5-5", "claude-fable-5-2"]
+    ids = ["gpt-6.3-astra", "grok-4.7", "claude-opus-5-5", "claude-fable-5-2"]
     opener = catalog(monkeypatch, {"data": [{"id": i} for i in ids]})
     result = prepare.prepare(
         tmp_path,
@@ -345,7 +345,7 @@ def test_claude_lanes_pin_full_ids_and_check_the_bare_catalog_id(tmp_path, monke
         assert result[key]["available"] and result[key]["catalogModel"] == bare
         assert result[key]["requestedModel"] == f"{bare}[1m]"
     # A profile that remaps the aliases advertises only the models they point at: the lanes stay unavailable.
-    catalog(monkeypatch, {"data": [{"id": "gpt-6.2-sol"}, {"id": "gpt-6.2-astra"}]})
+    catalog(monkeypatch, {"data": [{"id": "gpt-6.2-sol"}, {"id": "gpt-6.3-astra"}]})
     remapped = prepare.prepare(tmp_path, probe_proxy=True, env=env)["reviewers"]
     assert not remapped["opus"]["available"] and not remapped["fable"]["available"]
     assert "claude-fable-5-2 is not advertised" in remapped["fable"]["reason"]

@@ -21,6 +21,13 @@ catalog advertising `gpt-6.2-astra` and `gpt-6.2-sol` (as well as the older
 codex-cli 0.167.0 completes a read-only `codex exec --model <id>` turn on `gpt-6.2-astra`,
 `gpt-6.2-sol` and `gpt-6.1-terra`. Execution through the proxy remains unverified, as above.
 
+Astra rows moved from `gpt-6.2-astra` to `gpt-6.3-astra` on 2026-12-13. Evidence that day:
+`model_roles.py --probe-proxy --settings ~/.ccs/claude-judge.settings.json` reports the
+catalog advertising `gpt-6.3-astra` (the 8317 and 8318 catalogs also still advertise
+`gpt-6.2-astra`), and codex-cli 0.177.4 completes a read-only `codex exec --model
+gpt-6.3-astra --json` turn (`turn.completed`). Execution through the proxy remains
+unverified, as above.
+
 The opus-reviewer and fable-reviewer rows were added on 2026-11-30. Evidence that day: the
 8317 catalog advertises `claude-opus-5-5` and `claude-fable-5-2` (and the older
 `claude-fable-5-1`), and a one-turn `/v1/messages` request for each, sent through the
@@ -31,9 +38,9 @@ judge-fable moved from `claude-fable-5-1[1m]` to `claude-fable-5-2[1m]` that day
 | Role | Requested ID | Catalog ID advertised | Provider in catalog |
 | --- | --- | --- | --- |
 | judge-fable | claude-fable-5-2[1m] | claude-fable-5-2 | claude |
-| judge-astra | gpt-6.2-astra[1m] | gpt-6.2-astra | codex |
+| judge-astra | gpt-6.3-astra[1m] | gpt-6.3-astra | codex |
 | judge-grok | grok-4.7 | grok-4.7 | xai |
-| astra-reviewer, astra-adversarial-reviewer | gpt-6.2-astra | gpt-6.2-astra | codex |
+| astra-reviewer, astra-adversarial-reviewer | gpt-6.3-astra | gpt-6.3-astra | codex |
 | grok-reviewer | grok-4.7 | grok-4.7 | xai |
 | opus-reviewer | claude-opus-5-5[1m] | claude-opus-5-5 | claude |
 | fable-reviewer | claude-fable-5-2[1m] | claude-fable-5-2 | claude |
@@ -88,7 +95,7 @@ stops a unit that sets both.
 | Role | Definition | Model field |
 | --- | --- | --- |
 | judge-fable, judge-astra, judge-grok | `agents/judge-<name>.md`, one shared body (judge-contract.md) | as in the table above |
-| astra-reviewer, astra-adversarial-reviewer, grok-reviewer | `agents/<name>.md` | gpt-6.2-astra, grok-4.7 |
+| astra-reviewer, astra-adversarial-reviewer, grok-reviewer | `agents/<name>.md` | gpt-6.3-astra, grok-4.7 |
 | opus-reviewer, fable-reviewer | `agents/<name>.md` | claude-opus-5-5[1m], claude-fable-5-2[1m] |
 | implementer-opus | `agents/implementer.md` | claude-opus-5-5[1m] |
 | fixer-opus | `agents/fixer.md` | claude-opus-5-5[1m] |
