@@ -1,0 +1,47 @@
+skills/deep-review/references/models.md
+  s_a9499df62e9915::t_93fd0498267a92 24-30
+  s_a9499df62e9915::t_e00229c340d856 41,43,98
+skills/codex-cli/SKILL.md
+  s_a9499df62e9915::t_3b66bc396de9ba 134-136
+  s_a9499df62e9915::t_2a592372a0e02e 3,14
+.claude-plugin/plugin.json
+  s_a9499df62e9915::t_31002b0be009b2 3
+.codex-plugin/plugin.json
+  s_a9499df62e9915::t_5232640c9bcd48 3
+agents/astra-adversarial-reviewer.md
+  s_a9499df62e9915::t_8aab9d535b0ed3 4
+agents/astra-reviewer.md
+  s_a9499df62e9915::t_6903139808dac1 4
+agents/judge-astra.md
+  s_a9499df62e9915::t_97f93113a02f9f 4
+skills/deep-review/model-roles.json
+  s_a9499df62e9915::t_5162b5d1678f9c 9,12,21,27
+skills/deep-review/references/judge-contract.md
+  s_a9499df62e9915::t_111bd04576c13e 18
+skills/deep-review/references/reviewers.md
+  s_a9499df62e9915::t_58f439d0062c41 11-12
+skills/deep-review/reviewers/codex-native.md
+  s_a9499df62e9915::t_f6d7a07dec114d 22
+tests/test_deep_review.py
+  s_a9499df62e9915::t_7829e0fbca9c62 102,348
+tests/test_judging_panel.py
+  s_a9499df62e9915::t_42beb9d4cf7106 446,472,494
+tests/test_model_roles.py
+  s_a9499df62e9915::t_43e06a52a61341 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "299600d0b43b94f6cf6b980a776edbcfa43ada87",
+  "prompts": {},
+  "sessions": {
+    "s_a9499df62e9915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e5038268-8577-4375-a401-7109e8f35690",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    }
+  }
+}
