@@ -1,6 +1,6 @@
 ---
 name: codex-cli
-description: Shared mechanics for invoking the Codex CLI (gpt-6.1-terra, gpt-6.2-sol, or gpt-6.2-astra for critical design work and decisions) reliably — repo targeting, JSONL output parsing, timeouts, sandboxing, and failure-vs-clean detection. Read this before running any `codex` command; the codex-review and codex-computer-use skills build on it.
+description: Shared mechanics for invoking the Codex CLI (gpt-6.1-terra, gpt-6.2-sol, or gpt-6.3-astra for critical design work and decisions) reliably — repo targeting, JSONL output parsing, timeouts, sandboxing, and failure-vs-clean detection. Read this before running any `codex` command; the codex-review and codex-computer-use skills build on it.
 ---
 
 # Codex CLI mechanics
@@ -11,7 +11,7 @@ Claude Code agent; that does not reproduce Codex's native review behavior. Do no
 assume the user's CLI default or proxy catalog (`~/.codex/config.toml`
 named `gpt-6.2-sol` on 2026-11-25). Pass an explicit supported model
 when the task requires one: gpt-6.1-terra for routine work, gpt-6.2-sol for larger
-tasks, and gpt-6.2-astra for critical decisions, subject to actual availability
+tasks, and gpt-6.3-astra for critical decisions, subject to actual availability
 (there is no gpt-6.2-terra; see the 0.167.0 entry below). The historical
 gpt-6-terra/gpt-6-sol names below were rejected on 0.153.4, not aliases.
 Three CLI invocation paths:
@@ -131,6 +131,9 @@ examples are how broken invocations creep in.
   (`model: <id>`), which is the evidence to quote; a reviewer that passes no
   `--model` runs whatever `~/.codex/config.toml` names, so a label is not proof
   of the model. The proxy catalog advertises no `gpt-6.2-terra`.
+- **codex-cli 0.177.4** (2026-12-13): `--model gpt-6.3-astra` completes a
+  read-only `codex exec --json` turn (`turn.completed`). gpt-6.2-sol and
+  gpt-6.1-terra were not re-run on this version.
 - **Environment-dependent failure** (observed 2026-07-11 on another machine,
   NOT reproducible on this one at 0.144.1): `codex exec -m gpt-6-astra` can die
   with `failed to initialize in-process app-server client: Operation not

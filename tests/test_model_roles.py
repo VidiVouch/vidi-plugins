@@ -28,7 +28,7 @@ REQUESTED = {
 CATALOG = [
     "claude-fable-5-1",
     "claude-fable-5-2",
-    "gpt-6.2-astra",
+    "gpt-6.3-astra",
     "grok-4.7",
     "claude-opus-5-5",
     "claude-sonnet-5",
