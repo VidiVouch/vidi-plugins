@@ -8,7 +8,7 @@ code-review findings.
 | Agent type | Requested model |
 | --- | --- |
 | `vidi-skills:design-judge-fable` | `claude-fable-5-2[1m]` |
-| `vidi-skills:design-judge-astra` | `gpt-6-astra[1m]` |
+| `vidi-skills:design-judge-astra` | `gpt-6.3-astra[1m]` |
 | `vidi-skills:design-judge-grok` | `grok-4.7` |
 
 These definitions pin full model IDs. `[1m]` is an extended-context marker; Grok

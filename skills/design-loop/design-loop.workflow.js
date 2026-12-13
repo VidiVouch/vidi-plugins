@@ -8,7 +8,7 @@ export const meta = {
 // The coordinator prepares/verifies evidence and owns the bounded outer cycle.
 const SEATS = [
   ['design-judge-fable', 'claude-fable-5-2[1m]'],
-  ['design-judge-astra', 'gpt-6-astra[1m]'],
+  ['design-judge-astra', 'gpt-6.3-astra[1m]'],
   ['design-judge-grok', 'grok-4.7'],
 ]
 const DIMENSIONS = ['typography', 'hierarchy', 'spacing_density', 'color_contrast',

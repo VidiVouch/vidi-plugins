@@ -1,7 +1,7 @@
 ---
 name: design-judge-astra
 description: Independent visual-design judge on Astra. Reviews one frozen public evidence packet and returns structured findings, ratings and a comparison. Read-only; separate from code-review adjudication.
-model: gpt-6-astra[1m]
+model: gpt-6.3-astra[1m]
 tools: Read
 ---
 
