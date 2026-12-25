@@ -194,7 +194,7 @@ Workflow({
 ```
 
 The workflow's fixers are the packaged `fixer` definition (`agents/fixer.md`,
-pinned to `claude-opus-5-5[1m]`, role `fixer-opus` in
+pinned to `claude-opus-5-6[1m]`, role `fixer-opus` in
 `skills/deep-review/model-roles.json`), selected by agent type with no
 per-call `model`: the workflow stops a unit that sets both and refuses to start
 while `namedAgents.blocked` says `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is on. Each

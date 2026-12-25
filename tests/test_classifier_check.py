@@ -53,7 +53,7 @@ def test_plan_is_ready_when_model_server_and_version_match(tmp_path):
     "change, fragment",
     [
         ({"CLAUDE_CODE_AUTO_MODE_MODEL": None}, "unset"),
-        ({"CLAUDE_CODE_AUTO_MODE_MODEL": "claude-opus-5-5"}, "not the intended"),
+        ({"CLAUDE_CODE_AUTO_MODE_MODEL": "claude-opus-5-6"}, "not the intended"),
         ({"CLAUDE_CODE_AUTO_MODE_SERVER": None}, "asks the server first"),
     ],
 )
@@ -71,7 +71,7 @@ def test_plan_rejects_a_claude_code_older_than_the_override(tmp_path):
 
 def test_plan_checks_the_catalog_only_when_probed(tmp_path, monkeypatch):
     opener = Mock()
-    opener.open.return_value = io.BytesIO(json.dumps({"data": [{"id": "claude-opus-5-5"}]}).encode())
+    opener.open.return_value = io.BytesIO(json.dumps({"data": [{"id": "claude-opus-5-6"}]}).encode())
     monkeypatch.setattr(prepare.urllib.request, "build_opener", Mock(return_value=opener))
     report = check.plan(settings(tmp_path, GOOD_ENV), claude_version="2.1.316", probe_proxy=True)
     assert report["catalog"]["advertised"] is False and not report["ready"]
@@ -87,9 +87,9 @@ def test_launch_without_a_request_is_not_a_test(tmp_path):
 
 def test_another_model_or_an_ignored_override_is_a_mismatch(tmp_path):
     log = tmp_path / "debug.log"
-    log.write_text(STARTED.format(model="claude-opus-5-5") + "\n")
+    log.write_text(STARTED.format(model="claude-opus-5-6") + "\n")
     report = check.evidence(log, INTENDED)
-    assert report["state"] == "mismatch" and "claude-opus-5-5" in report["reasons"][0]
+    assert report["state"] == "mismatch" and "claude-opus-5-6" in report["reasons"][0]
     log.write_text(STARTED.format(model=INTENDED) + "\nignoring CLAUDE_CODE_AUTO_MODE_MODEL: org policy\n")
     assert check.evidence(log, INTENDED)["state"] == "mismatch"
 
@@ -124,7 +124,7 @@ def test_matching_request_is_served_only_with_proxy_evidence(tmp_path):
     [
         ("claude-fable-5-1[1m]", True),
         ("claude-fable-5-2[1m]", True),
-        ("claude-opus-5-5[1m]", True),
+        ("claude-opus-5-6[1m]", True),
         ("claude-sonnet-5", True),
         ("claude-sonnet-4-6", True),
         ("claude-haiku-5-5", True),

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | claude-bugs | required | Existing opus-alias agent |
 | claude-conventions | required | Existing sonnet-alias agent |
-| opus | optional | vidi-skills:opus-reviewer, model claude-opus-5-5[1m] |
+| opus | optional | vidi-skills:opus-reviewer, model claude-opus-5-6[1m] |
 | fable | optional | vidi-skills:fable-reviewer, model claude-fable-5-2[1m] |
 | astra-standard | optional | vidi-skills:astra-reviewer, model gpt-6.3-astra |
 | astra-adversarial | optional | vidi-skills:astra-adversarial-reviewer, model gpt-6.3-astra |

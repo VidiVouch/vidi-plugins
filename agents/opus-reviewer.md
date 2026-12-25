@@ -1,7 +1,7 @@
 ---
 name: opus-reviewer
-description: Finding-discovery reviewer for deep-review on Claude Opus 5.5, selected by agent type with its full model ID pinned here, so it stays Claude Opus 5.5 when the session's opus alias points at another model. Not a judging agent.
-model: claude-opus-5-5[1m]
+description: Finding-discovery reviewer for deep-review on Claude Opus 5.6, selected by agent type with its full model ID pinned here, so it stays Claude Opus 5.6 when the session's opus alias points at another model. Not a judging agent.
+model: claude-opus-5-6[1m]
 tools: Read, Grep, Glob, Bash(git -C * diff *), Bash(git -C * show *), Bash(git -C * ls-files *), Bash(git -C * log *), Bash(git -C * rev-parse *)
 ---
 

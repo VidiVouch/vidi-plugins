@@ -59,7 +59,7 @@ def result(*dispatches):
 def proxy_log(path, request_model, response_id, response_model):
     body = {
         "model": request_model,
-        "messages": [{"role": "user", "content": 'the text says "model":"claude-opus-5-5"'}],
+        "messages": [{"role": "user", "content": 'the text says "model":"claude-opus-5-6"'}],
     }
     start = {"type": "message_start", "message": {"id": response_id, "role": "assistant", "model": response_model}}
     path.write_text(
@@ -115,11 +115,11 @@ def test_harness_sending_another_id_is_a_fallback_even_when_answered_consistentl
 
 
 def test_self_description_in_message_text_is_never_read(tmp_path):
-    text = 'I am Claude Opus 5.5 ("model":"claude-opus-5-5"), not Grok.'
+    text = 'I am Claude Opus 5.6 ("model":"claude-opus-5-6"), not Grok.'
     wf = build(tmp_path, {"judge-grok#1": {"agent": "a1", "turns": turn("grok-4.7", "grok-4.7", "msg_1", text)}})
     report = evidence.evaluate(result(dispatch("judge-grok#1", GROK)), wf)
     assert report["units"][0]["state"] == "verified" and report["units"][0]["resolvedModel"] == "grok-4.7"
-    assert "claude-opus-5-5" not in json.dumps(report)
+    assert "claude-opus-5-6" not in json.dumps(report)
 
 
 def test_label_only_addresses_the_transcript_and_proves_nothing(tmp_path):
@@ -195,8 +195,8 @@ def test_alias_dispatch_records_what_the_harness_resolved_without_pinning(tmp_pa
     wf = build(
         tmp_path,
         {
-            "boss:inherit#1": {"agent": "a1", "turns": turn("claude-opus-5-5", "claude-opus-5-5", "msg_1")},
-            "claude-bugs#1": {"agent": "a2", "turns": turn("claude-opus-5-5", "claude-sonnet-5", "msg_2")},
+            "boss:inherit#1": {"agent": "a1", "turns": turn("claude-opus-5-6", "claude-opus-5-6", "msg_1")},
+            "claude-bugs#1": {"agent": "a2", "turns": turn("claude-opus-5-6", "claude-sonnet-5", "msg_2")},
             "gate:run_gate.py#1": {"agent": "a3", "turns": turn("claude-sonnet-5", "claude-sonnet-5", "msg_3")},
         },
     )
@@ -210,9 +210,9 @@ def test_alias_dispatch_records_what_the_harness_resolved_without_pinning(tmp_pa
     )
     boss, bugs, courier = report["units"]
     assert boss["requestedModel"] == "inherit" and not boss["pinned"]
-    assert boss["state"] == "verified" and boss["resolvedModel"] == "claude-opus-5-5"
+    assert boss["state"] == "verified" and boss["resolvedModel"] == "claude-opus-5-6"
     assert bugs["requestedModel"] == "opus" and not bugs["pinned"]
-    assert bugs["state"] == "fallback" and bugs["reasons"] == ["answered by claude-sonnet-5, not claude-opus-5-5"]
+    assert bugs["state"] == "fallback" and bugs["reasons"] == ["answered by claude-sonnet-5, not claude-opus-5-6"]
     assert courier["requestedModel"] == "sonnet" and not courier["pinned"] and courier["state"] == "verified"
 
 
@@ -221,7 +221,7 @@ def test_proxy_log_is_joined_by_response_id_and_never_leaks_headers(tmp_path):
     logs = tmp_path / "proxy"
     logs.mkdir()
     proxy_log(logs / "one.log", "grok-4.7", "msg_1", "grok-4.7")
-    proxy_log(logs / "other.log", "claude-opus-5-5", "msg_9", "claude-opus-5-5")
+    proxy_log(logs / "other.log", "claude-opus-5-6", "msg_9", "claude-opus-5-6")
     report = evidence.evaluate(result(dispatch("judge-grok#1", GROK)), wf, logs)
     (unit,) = report["units"]
     assert unit["upstreamModel"] == "grok-4.7" and unit["state"] == "verified"
@@ -275,7 +275,7 @@ def test_workflow_dispatch_records_carry_only_the_requested_identity():
 def test_workflow_record_feeds_the_helper(tmp_path, grok_answered, state):
     """The run record names what each unit asked for; transcripts matching those requests make a valid trial."""
     data = workflow({"reviewers": {"grok": direct("grok")}}, {"grok#1": CLEAN})
-    answered = {"grok#1": ("grok-4.7", grok_answered), "claude-bugs#1": ("claude-opus-5-5", "claude-opus-5-5")}
+    answered = {"grok#1": ("grok-4.7", grok_answered), "claude-bugs#1": ("claude-opus-5-6", "claude-opus-5-6")}
     units = {}
     for i, entry in enumerate(data["result"]["admission"]["dispatches"]):
         sent, got = answered.get(entry["label"], ("claude-sonnet-5", "claude-sonnet-5"))

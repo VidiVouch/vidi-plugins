@@ -35,6 +35,14 @@ CCS codex profile's local proxy with and without `[1m]`, returned a reply naming
 requested model. That is the proxy's echo, not upstream identity. On the same evidence
 judge-fable moved from `claude-fable-5-1[1m]` to `claude-fable-5-2[1m]` that day.
 
+Opus rows moved from `claude-opus-5-5` to `claude-opus-5-6` on 2026-12-25. Evidence that
+day: `model_roles.py --probe-proxy --settings ~/.ccs/claude-judge.settings.json` reports
+the catalog advertising `claude-opus-5-6`, and a one-turn Claude Code 2.1.358 run of
+`vidi-skills:opus-reviewer` through the CCS codex profile (8317) reported usage under
+`claude-opus-5-6` with a 1M context window. Claude Code strips `[1m]` before sending; a
+raw `/v1/messages` request that keeps the suffix now gets a 400 from CLIProxyAPI 8.1.38,
+for Opus 5.5 and Fable 5.2 as well.
+
 | Role | Requested ID | Catalog ID advertised | Provider in catalog |
 | --- | --- | --- | --- |
 | judge-fable | claude-fable-5-2[1m] | claude-fable-5-2 | claude |
@@ -42,9 +50,9 @@ judge-fable moved from `claude-fable-5-1[1m]` to `claude-fable-5-2[1m]` that day
 | judge-grok | grok-4.7 | grok-4.7 | xai |
 | astra-reviewer, astra-adversarial-reviewer | gpt-6.3-astra | gpt-6.3-astra | codex |
 | grok-reviewer | grok-4.7 | grok-4.7 | xai |
-| opus-reviewer | claude-opus-5-5[1m] | claude-opus-5-5 | claude |
+| opus-reviewer | claude-opus-5-6[1m] | claude-opus-5-6 | claude |
 | fable-reviewer | claude-fable-5-2[1m] | claude-fable-5-2 | claude |
-| implementer-opus, fixer-opus | claude-opus-5-5[1m] | claude-opus-5-5 | claude |
+| implementer-opus, fixer-opus | claude-opus-5-6[1m] | claude-opus-5-6 | claude |
 | permission-classifier | claude-sonnet-5 | claude-sonnet-5 | claude |
 
 Routes: all three providers are served by the same CLIProxy instance on each
@@ -96,9 +104,9 @@ stops a unit that sets both.
 | --- | --- | --- |
 | judge-fable, judge-astra, judge-grok | `agents/judge-<name>.md`, one shared body (judge-contract.md) | as in the table above |
 | astra-reviewer, astra-adversarial-reviewer, grok-reviewer | `agents/<name>.md` | gpt-6.3-astra, grok-4.7 |
-| opus-reviewer, fable-reviewer | `agents/<name>.md` | claude-opus-5-5[1m], claude-fable-5-2[1m] |
-| implementer-opus | `agents/implementer.md` | claude-opus-5-5[1m] |
-| fixer-opus | `agents/fixer.md` | claude-opus-5-5[1m] |
+| opus-reviewer, fable-reviewer | `agents/<name>.md` | claude-opus-5-6[1m], claude-fable-5-2[1m] |
+| implementer-opus | `agents/implementer.md` | claude-opus-5-6[1m] |
+| fixer-opus | `agents/fixer.md` | claude-opus-5-6[1m] |
 | permission-classifier | none; the env key `CLAUDE_CODE_AUTO_MODE_MODEL` (MODEL-4) | claude-sonnet-5 |
 
 Subagent model precedence, from the Claude Code sub-agents documentation for
