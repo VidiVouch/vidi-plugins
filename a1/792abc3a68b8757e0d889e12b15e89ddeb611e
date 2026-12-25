@@ -1,0 +1,29 @@
+.claude-plugin/plugin.json
+  s_a9499df62e9915::t_3e7791e461e5d1 3
+.codex-plugin/plugin.json
+  s_a9499df62e9915::t_0e2117f28cab6e 3
+agents/design-judge-astra.md
+  s_a9499df62e9915::t_9c12c253e4748e 4
+skills/design-loop/design-loop.workflow.js
+  s_a9499df62e9915::t_5f17305571b9b6 11
+skills/design-loop/references/setup.md
+  s_a9499df62e9915::t_c8017108736bb0 11
+skills/design-loop/scripts/prepare.py
+  s_a9499df62e9915::t_6d6d0104431766 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a1792abc3a68b8757e0d889e12b15e89ddeb611e",
+  "prompts": {},
+  "sessions": {
+    "s_a9499df62e9915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e5038268-8577-4375-a401-7109e8f35690",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Price <tom@tomprice.ca>"
+    }
+  }
+}
