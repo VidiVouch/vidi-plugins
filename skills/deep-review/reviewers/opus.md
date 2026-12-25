@@ -1,7 +1,7 @@
-# Claude Opus 5.5 review
+# Claude Opus 5.6 review
 
 Direct `vidi-skills:opus-reviewer` agent using the full model ID in the packaged
-agent definition (`claude-opus-5-5[1m]`). It is the lane that stays Claude Opus 5.5 when the
+agent definition (`claude-opus-5-6[1m]`). It is the lane that stays Claude Opus 5.6 when the
 launching profile remaps the `opus` alias, as the CCS codex profile does; the
 alias-driven `claude-bugs` and `claude-conventions` lanes follow the remap.
 

@@ -99,7 +99,7 @@ def catalog(monkeypatch, payload):
 
 
 def test_direct_catalog_and_auth_are_not_upstream_proof(tmp_path, monkeypatch):
-    ids = ["gpt-6.3-astra", "grok-4.7", "claude-opus-5-5", "claude-fable-5-2"]
+    ids = ["gpt-6.3-astra", "grok-4.7", "claude-opus-5-6", "claude-fable-5-2"]
     opener = catalog(monkeypatch, {"data": [{"id": i} for i in ids]})
     result = prepare.prepare(
         tmp_path,
@@ -336,12 +336,12 @@ def direct(key="grok", policy="optional", available=True):
 
 def test_claude_lanes_pin_full_ids_and_check_the_bare_catalog_id(tmp_path, monkeypatch):
     """The opus/fable lanes request the pinned [1m] ID and are available only when the bare ID is advertised."""
-    assert prepare.agent_model("opus-reviewer") == "claude-opus-5-5[1m]"
+    assert prepare.agent_model("opus-reviewer") == "claude-opus-5-6[1m]"
     assert prepare.agent_model("fable-reviewer") == "claude-fable-5-2[1m]"
     env = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:8317"}
-    catalog(monkeypatch, {"data": [{"id": "claude-opus-5-5"}, {"id": "claude-fable-5-2"}]})
+    catalog(monkeypatch, {"data": [{"id": "claude-opus-5-6"}, {"id": "claude-fable-5-2"}]})
     result = prepare.prepare(tmp_path, probe_proxy=True, env=env)["reviewers"]
-    for key, bare in (("opus", "claude-opus-5-5"), ("fable", "claude-fable-5-2")):
+    for key, bare in (("opus", "claude-opus-5-6"), ("fable", "claude-fable-5-2")):
         assert result[key]["available"] and result[key]["catalogModel"] == bare
         assert result[key]["requestedModel"] == f"{bare}[1m]"
     # A profile that remaps the aliases advertises only the models they point at: the lanes stay unavailable.

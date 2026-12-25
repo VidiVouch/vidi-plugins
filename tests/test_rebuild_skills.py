@@ -130,7 +130,7 @@ def test_every_dispatch_is_fresh_from_a_written_handoff():
 
 def test_implementer_and_fixer_run_as_pinned_definitions_in_the_run_record():
     # The implementer is dispatched by agent type, so it runs on the ID the packaged
-    # definition pins (the actual Opus 5.5 ID), never the session model or an alias, and
+    # definition pins (the actual Opus 5.6 ID), never the session model or an alias, and
     # the ledger's registry row carries that requested model read from the definition.
     # The fixers a rebuild runs are the workflow's packaged fixer. The IDs asserted are
     # the roles file's, so a role change that forgets the skills is caught here.

@@ -1,8 +1,8 @@
 ---
 name: implementer
-description: Bounded implementer for one work unit (a plan task or a rebuild epoch) on the pinned Claude Opus 5.5 ID rather than the opus alias. Selected by agent type as a workflow subagent; returns the hand-back packet.
+description: Bounded implementer for one work unit (a plan task or a rebuild epoch) on the pinned Claude Opus 5.6 ID rather than the opus alias. Selected by agent type as a workflow subagent; returns the hand-back packet.
 tools: Read, Edit, Write, Grep, Glob, Bash
-model: claude-opus-5-5[1m]
+model: claude-opus-5-6[1m]
 ---
 
 Implement exactly the work unit you are handed and return a hand-back for it.

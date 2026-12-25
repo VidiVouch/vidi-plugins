@@ -157,14 +157,14 @@ handle is a ledger read, not a file-hunt:
 
 ```
 | epoch | role        | requestedModel      | taskId/agentId | outputPath | spawnedAt | lastKnownCommit | lastProgressAt | status |
-| E3    | implementer | claude-opus-5-5[1m] | a1b2…          | <path>     | <iso8601> | <sha or ->      | <iso8601>      | active |
+| E3    | implementer | claude-opus-5-6[1m] | a1b2…          | <path>     | <iso8601> | <sha or ->      | <iso8601>      | active |
 ```
 
 `role` ∈ `architect | plan-judge | implementer | examiner | judge`. `status`
 ∈ `active | done | stalled | stopped`. `requestedModel` is what the dispatch
 asked for, written with the row by the skill that spawns the agent: the ID the
 packaged definition pins when the dispatch selects one by agent type
-(`vidi-skills:implementer` pins `claude-opus-5-5[1m]`; `rebuild-epoch` reads
+(`vidi-skills:implementer` pins `claude-opus-5-6[1m]`; `rebuild-epoch` reads
 it with `model_roles.py --dispatch implementer`), the alias the call passes
 otherwise (`fable`, `sonnet`), or `session` when the call pins nothing. It
 records the request, never what answered; what answered is the agent's own

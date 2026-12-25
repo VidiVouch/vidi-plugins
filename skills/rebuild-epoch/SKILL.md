@@ -104,7 +104,7 @@ REQUESTED=$(python3 "${CLAUDE_PLUGIN_ROOT}/skills/deep-review/scripts/model_role
   || stop "CLAUDE_CODE_SUBAGENT_MODEL_FORCE is on: every definition's model would be replaced by the session model, so the row would be false"
 ```
 
-It prints `claude-opus-5-5[1m]` (`agents/implementer.md`, role
+It prints `claude-opus-5-6[1m]` (`agents/implementer.md`, role
 `implementer-opus` in `skills/deep-review/model-roles.json`) and nothing else.
 It is the request, not proof of what answered; the agent's own transcript is
 the harness record (deep-review/references/models.md, "Run-record identity").
@@ -124,7 +124,7 @@ exists to prevent. Record the returned `agentId`/`taskId` in the registry row
 (Phase 0) so the watchdog and any recovery read the handle from the ledger.
 
 The agent type is the whole model selection. `agents/implementer.md` pins
-`claude-opus-5-5[1m]`, the actual Opus 5.5 ID, and a dispatch by agent type
+`claude-opus-5-6[1m]`, the actual Opus 5.6 ID, and a dispatch by agent type
 runs that definition fresh on that model. The session model is not used
 because it is whatever the launching profile maps it to, which in the user's
 CCS profiles can be another vendor's model; and a per-call `model` takes only

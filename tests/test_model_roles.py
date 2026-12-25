@@ -30,7 +30,7 @@ CATALOG = [
     "claude-fable-5-2",
     "gpt-6.3-astra",
     "grok-4.7",
-    "claude-opus-5-5",
+    "claude-opus-5-6",
     "claude-sonnet-5",
     "gpt-6.1-sol",
 ]
@@ -113,7 +113,7 @@ def test_implementer_and_fixer_pin_the_opus_id_not_the_alias():
     data = json.loads(roles.ROLES.read_text())
     for role, agent in (("implementer-opus", "implementer"), ("fixer-opus", "fixer")):
         assert data[role]["agent"] == agent
-        assert prepare.agent_model(agent) == data[role]["model"] == "claude-opus-5-5[1m]"
+        assert prepare.agent_model(agent) == data[role]["model"] == "claude-opus-5-6[1m]"
         _, body = definition(agent)
         assert "fresh instance" in body and "no prior conversation" in body
     assert "hand-back.schema.json" in definition("implementer")[1]
@@ -168,7 +168,7 @@ def test_settings_check_reads_model_keys_only_and_keeps_secrets_out(tmp_path, mo
                     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8319",
                     "ANTHROPIC_AUTH_TOKEN": "fixture-secret",
                     "ANTHROPIC_DEFAULT_SONNET_MODEL": "gpt-6-1-sol[1m]",
-                    "CLAUDE_CODE_AUTO_MODE_MODEL": "claude-opus-5-5",
+                    "CLAUDE_CODE_AUTO_MODE_MODEL": "claude-opus-5-6",
                 },
                 "modelPicker": {"options": [{"model": "gpt-6.1-sol[1m]", "label": "sol"}]},
             }
@@ -204,7 +204,7 @@ def test_dispatch_model_is_read_from_the_definition_and_refused_under_force():
 
 @pytest.mark.parametrize(
     ("force", "code", "stdout"),
-    [("", 0, "claude-opus-5-5[1m]\n"), ("0", 0, "claude-opus-5-5[1m]\n"), ("1", 1, ""), ("Yes", 1, "")],
+    [("", 0, "claude-opus-5-6[1m]\n"), ("0", 0, "claude-opus-5-6[1m]\n"), ("1", 1, ""), ("Yes", 1, "")],
 )
 def test_cli_dispatch_prints_only_the_requested_model_or_refuses(force, code, stdout):
     env = {"PATH": "/usr/bin:/bin", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": force}
